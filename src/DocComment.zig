@@ -125,15 +125,19 @@ fn stripLineComment(gpa: std.mem.Allocator, line: []const u8) ![]u8 {
 /// Strip a block comment body: per line, remove leading whitespace, one `*`
 /// gutter marker, and one optional space after it; drop leading and trailing
 /// blank lines. Interior blank lines are preserved.
+///
+/// Lines may end in `\n`, `\r\n` or a bare `\r`; all three are normalised to
+/// `\n` in the result, so the returned text never contains a carriage return.
 fn stripBlockComment(gpa: std.mem.Allocator, body: []const u8) ![]u8 {
     var lines: std.ArrayList([]const u8) = .empty;
     defer lines.deinit(gpa);
 
-    var split = std.mem.splitScalar(u8, body, '\n');
-    while (split.next()) |raw| {
-        var line = raw;
-        if (line.len > 0 and line[line.len - 1] == '\r') line = line[0 .. line.len - 1];
+    var line_start: usize = 0;
+    while (line_start <= body.len) {
+        var line_end = line_start;
+        while (line_end < body.len and body[line_end] != '\n' and body[line_end] != '\r') line_end += 1;
 
+        var line = body[line_start..line_end];
         var first: usize = 0;
         while (first < line.len and isHorizontalSpace(line[first])) first += 1;
         line = line[first..];
@@ -146,6 +150,11 @@ fn stripBlockComment(gpa: std.mem.Allocator, body: []const u8) ![]u8 {
         var end = line.len;
         while (end > 0 and isTrailingSpace(line[end - 1])) end -= 1;
         try lines.append(gpa, line[0..end]);
+
+        if (line_end == body.len) break;
+        // CRLF is one line ending; a lone CR or LF is one too.
+        line_start = line_end + 1;
+        if (body[line_end] == '\r' and line_start < body.len and body[line_start] == '\n') line_start += 1;
     }
 
     var first_line: usize = 0;

@@ -86,6 +86,13 @@ test "CRLF endings are stripped from the contributed lines" {
     try std.testing.expectEqualStrings("doc", doc.?);
 }
 
+test "bare CR inside a block comment body becomes a newline" {
+    const src = "/* first\rsecond */\nfn f() {}\n";
+    const doc = try docOf(src, "fn f");
+    defer if (doc) |d| std.testing.allocator.free(d);
+    try std.testing.expectEqualStrings("first\nsecond", doc.?);
+}
+
 test "a comment that strips to nothing is not documentation" {
     const empty_line = "//\nfn f() {}\n";
     const empty_doc = try docOf(empty_line, "fn f");

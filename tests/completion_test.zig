@@ -204,6 +204,25 @@ test "completion: documentation keeps the author's line breaks" {
     try std.testing.expectEqualStrings("First line.\nSecond line.", item.documentation);
 }
 
+test "completion: documentation escapes ampersands and less-than signs" {
+    const source: [:0]const u8 =
+        \\// Returns vec4<f32> & friends.
+        \\fn helper() -> f32 { return 1.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "helper") orelse return error.TestUnexpectedResult;
+    // Same prose escaping as hover's `fenced`: `&` and `<` only. `>` is
+    // literal in markdown and needs no escaping.
+    try std.testing.expectEqualStrings("Returns vec4&lt;f32> &amp; friends.", item.documentation);
+    try std.testing.expect(std.mem.indexOfScalar(u8, item.documentation, '<') == null);
+}
+
 test "completion: a fence backtick run in documentation is escaped" {
     const source: [:0]const u8 =
         \\// Use ```wgsl fences in docs.

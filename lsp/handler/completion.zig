@@ -85,16 +85,28 @@ fn functionDocumentation(
 }
 
 /// Render extracted documentation as completion markdown. `DocComment`
-/// already normalises line endings and strips the comment markers; a run of
-/// three or more backticks is escaped so the prose cannot open a fence.
-/// Unlike hover, completion keeps single newlines as authored — the client
-/// reflows the short description panel, so no hard-break conversion is
-/// applied.
+/// already normalises line endings and strips the comment markers; prose is
+/// markdown, so `&` and `<` are escaped exactly as hover's `fenced` does —
+/// WGSL like `vec4<f32>` would otherwise be read as an HTML tag and render
+/// as nothing. A run of three or more backticks is escaped so the prose
+/// cannot open a fence. Unlike hover, completion keeps single newlines as
+/// authored — the client reflows the short description panel, so no
+/// hard-break conversion is applied.
 fn completionMarkdown(gpa: std.mem.Allocator, doc: []const u8) ![]u8 {
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(gpa);
     var i: usize = 0;
     while (i < doc.len) {
+        if (doc[i] == '&') {
+            try out.appendSlice(gpa, "&amp;");
+            i += 1;
+            continue;
+        }
+        if (doc[i] == '<') {
+            try out.appendSlice(gpa, "&lt;");
+            i += 1;
+            continue;
+        }
         if (doc[i] != '`') {
             try out.append(gpa, doc[i]);
             i += 1;
