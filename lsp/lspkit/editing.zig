@@ -44,6 +44,17 @@ pub fn toLspKitCompletionItems(
             .label = item.label,
             .kind = toLspKitCompletionKind(item.kind),
             .detail = if (item.detail.len > 0) item.detail else null,
+            // `handleCompletion` frees the Handler-owned item slice before
+            // lsp-kit writes the response, so documentation (unlike the
+            // module-borrowed label/detail) must survive on the response
+            // arena. Empty documentation is omitted on the wire.
+            .documentation = if (item.documentation.len > 0)
+                .{ .markup_content = .{
+                    .kind = .markdown,
+                    .value = try arena.dupe(u8, item.documentation),
+                } }
+            else
+                null,
         };
     }
     return out;
@@ -254,20 +265,31 @@ const sample_range: Handler.Range = .{
     .end = .{ .line = 1, .character = 7 },
 };
 
-test "toLspKitCompletionItems: kind table + optional detail" {
+test "toLspKitCompletionItems: kind table + optional detail + documentation" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const aa = arena.allocator();
 
     const items = [_]Handler.CompletionItem{
-        .{ .label = "foo", .kind = .function, .detail = "fn() -> u32" },
+        .{ .label = "foo", .kind = .function, .detail = "fn() -> u32", .documentation = "Doubles `x`.\nSecond line." },
         .{ .label = "bar", .kind = .keyword },
     };
     const out = try toLspKitCompletionItems(aa, &items);
     try testing.expectEqual(@as(usize, 2), out.len);
     try testing.expectEqual(lsp.types.completion.Item.Kind.Function, out[0].kind.?);
     try testing.expectEqualStrings("fn() -> u32", out[0].detail.?);
+    switch (out[0].documentation orelse return error.TestUnexpectedResult) {
+        .markup_content => |markup| {
+            try testing.expectEqual(lsp.types.MarkupKind.markdown, markup.kind);
+            try testing.expectEqualStrings("Doubles `x`.\nSecond line.", markup.value);
+            // The response arena owns the text: `handleCompletion` frees
+            // the handler-owned item slice before lsp-kit writes it.
+            try testing.expect(markup.value.ptr != items[0].documentation.ptr);
+        },
+        else => return error.TestUnexpectedResult,
+    }
     try testing.expect(out[1].detail == null);
+    try testing.expect(out[1].documentation == null);
 }
 
 test "toLspKitSignatureHelp: parameters present and absent" {

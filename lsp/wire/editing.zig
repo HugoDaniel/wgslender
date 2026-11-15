@@ -53,6 +53,13 @@ pub fn appendCompletionItem(
         Diagnostic.appendJsonEscaped(buf, gpa, item.detail) catch {};
         primitives.appendStr(buf, gpa, "\"");
     }
+    // Documentation is markdown; empty means the item is undocumented, and
+    // omitting the field keeps its JSON byte-identical to today's shape.
+    if (item.documentation.len > 0) {
+        primitives.appendStr(buf, gpa, ",\"documentation\":{\"kind\":\"markdown\",\"value\":\"");
+        Diagnostic.appendJsonEscaped(buf, gpa, item.documentation) catch {};
+        primitives.appendStr(buf, gpa, "\"}");
+    }
     buf.append(gpa, '}') catch {};
 }
 
@@ -285,13 +292,13 @@ const sample_range: Handler.Range = .{
     .end = .{ .line = 1, .character = 7 },
 };
 
-test "appendCompletionItems: kind table + optional detail" {
+test "appendCompletionItems: kind table + optional detail + documentation" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const aa = arena.allocator();
 
     const items = [_]Handler.CompletionItem{
-        .{ .label = "foo", .kind = .function, .detail = "fn() -> u32" },
+        .{ .label = "foo", .kind = .function, .detail = "fn() -> u32", .documentation = "Doubles \"x\".\nSecond line." },
         .{ .label = "bar", .kind = .keyword },
     };
     var buf: std.ArrayList(u8) = .empty;
@@ -302,8 +309,14 @@ test "appendCompletionItems: kind table + optional detail" {
     try testing.expectEqualStrings("foo", v.array.items[0].object.get("label").?.string);
     try testing.expectEqual(@as(i64, 3), v.array.items[0].object.get("kind").?.integer);
     try testing.expectEqualStrings("fn() -> u32", v.array.items[0].object.get("detail").?.string);
+    const documentation = v.array.items[0].object.get("documentation") orelse return error.TestUnexpectedResult;
+    try testing.expectEqualStrings("markdown", documentation.object.get("kind").?.string);
+    try testing.expectEqualStrings("Doubles \"x\".\nSecond line.", documentation.object.get("value").?.string);
     try testing.expect(v.array.items[1].object.get("detail") == null);
     try testing.expectEqual(@as(i64, 14), v.array.items[1].object.get("kind").?.integer);
+    // Empty documentation is omitted, so undocumented items keep today's
+    // byte-identical shape.
+    try testing.expect(v.array.items[1].object.get("documentation") == null);
 }
 
 test "appendSignatureHelp: with and without parameters" {

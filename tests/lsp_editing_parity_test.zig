@@ -34,14 +34,14 @@ const sample_sel: Handler.Range = .{
 // Completion
 // =========================================================================
 
-test "parity: completion items — every kind + optional detail" {
+test "parity: completion items — every kind + optional detail + documentation" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const aa = arena.allocator();
 
     const items = [_]Handler.CompletionItem{
         .{ .label = "v", .kind = .variable, .detail = "u32" },
-        .{ .label = "f", .kind = .function },
+        .{ .label = "f", .kind = .function, .documentation = "Doubles the value.\nSecond line." },
         .{ .label = "S", .kind = .struct_type },
         .{ .label = "x", .kind = .field },
         .{ .label = "fn", .kind = .keyword },

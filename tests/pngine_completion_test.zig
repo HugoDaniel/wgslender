@@ -22,8 +22,9 @@
 //!
 //! Every project test drives `Handler` and the in-memory `SourceProvider`
 //! from `pngine_test_provider.zig`; no test reads project text from the host
-//! filesystem. `CompletionItem` carries a label, kind and detail only — it
-//! has no location field, so no URI is invented for an inline item.
+//! filesystem. `CompletionItem` carries a label, kind, detail and (for
+//! documented functions) documentation only — it has no location field, so no
+//! URI is invented for an inline item.
 
 const std = @import("std");
 const Handler = @import("Handler");
@@ -90,6 +91,17 @@ fn detailOf(items: []const Handler.CompletionItem, label: []const u8) ?[]const u
     return null;
 }
 
+fn documentationOf(items: []const Handler.CompletionItem, label: []const u8) ?[]const u8 {
+    for (items) |item| {
+        if (std.mem.eql(u8, item.label, label)) return item.documentation;
+    }
+    return null;
+}
+
+fn freeItems(items: []Handler.CompletionItem) void {
+    Handler.Completion.freeCompletionItems(testing.allocator, items);
+}
+
 fn expectSameItems(
     actual: []const Handler.CompletionItem,
     expected: []const Handler.CompletionItem,
@@ -99,6 +111,7 @@ fn expectSameItems(
         try testing.expectEqualStrings(e.label, a.label);
         try testing.expectEqual(e.kind, a.kind);
         try testing.expectEqualStrings(e.detail, a.detail);
+        try testing.expectEqualStrings(e.documentation, a.documentation);
     }
 }
 
@@ -116,10 +129,12 @@ const union_program =
 const union_lib =
     \\const LIB_CONST: f32 = 1.0;
     \\struct LibData { value: f32 }
+    \\// Returns the library constant.
     \\fn lib_helper() -> f32 { return LIB_CONST; }
 ;
 
 const union_frag =
+    \\// Completes inside the fragment.
     \\fn frag_fn() -> f32 {
     \\  /*HERE*/
     \\  return 1.0;
@@ -128,6 +143,7 @@ const union_frag =
 
 const union_frag_edited =
     \\const EDITED_CONST: f32 = 8.0;
+    \\// Completes inside the fragment.
     \\fn frag_fn() -> f32 {
     \\  /*HERE*/
     \\  return 1.0;
@@ -169,7 +185,7 @@ test "T4-1 completing a fragment unions imported and root module symbols once" {
     try testing.expect(store.hasOverlay(frag_uri));
 
     const items = try handler.computeCompletion(frag_uri, positionOf(union_frag, "/*HERE*/", 0));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     // The imported library's module scope: const, struct and function. The
     // declaration is reached through both roots but appears once.
@@ -177,6 +193,19 @@ test "T4-1 completing a fragment unions imported and root module symbols once" {
         try testing.expectEqual(@as(usize, 1), countLabel(items, label));
     }
     try testing.expectEqualStrings("f32", detailOf(items, "LIB_CONST").?);
+
+    // Documentation is read from each root's assembled text, where the
+    // declaration offsets are expressed — not from the request fragment's
+    // own byte space. `frag_fn` and `lib_helper` are each reached through
+    // both roots with identical docs, so the merge keeps them once.
+    try testing.expectEqualStrings(
+        "Returns the library constant.",
+        documentationOf(items, "lib_helper").?,
+    );
+    try testing.expectEqualStrings(
+        "Completes inside the fragment.",
+        documentationOf(items, "frag_fn").?,
+    );
 
     // Root-supplied declarations from each root are in the union.
     try testing.expect(hasItem(items, "ROOT_A_VALUE"));
@@ -186,21 +215,25 @@ test "T4-1 completing a fragment unions imported and root module symbols once" {
     // assembled unit without reopening or rediscovering the project.
     try handler.changeDocument(frag_uri, union_frag_edited);
     const edited_items = try handler.computeCompletion(frag_uri, positionOf(union_frag_edited, "/*HERE*/", 0));
-    defer testing.allocator.free(edited_items);
+    defer freeItems(edited_items);
     try testing.expect(hasItem(edited_items, "EDITED_CONST"));
     try testing.expectEqual(@as(usize, 1), countLabel(edited_items, "LIB_CONST"));
     try testing.expect(hasItem(edited_items, "ROOT_A_VALUE"));
     try testing.expect(hasItem(edited_items, "ROOT_B_VALUE"));
+    try testing.expectEqualStrings(
+        "Completes inside the fragment.",
+        documentationOf(edited_items, "frag_fn").?,
+    );
 }
 
 // =========================================================================
 // T4-2 — inline `:code` parts complete from the assembled unit.
 // =========================================================================
 
-const inline_code = "const INLINE_CONST: f32 = 4.0; struct InlineData { v: f32 } fn inline_value() -> f32 { /*HERE*/ return INLINE_CONST; }";
+const inline_code = "const INLINE_CONST: f32 = 4.0; struct InlineData { v: f32 }\n// Values the inline part.\nfn inline_value() -> f32 { /*HERE*/ return INLINE_CONST; }";
 
 const inline_program =
-    \\(wgsl :name inlinepart :code "const INLINE_CONST: f32 = 4.0; struct InlineData { v: f32 } fn inline_value() -> f32 { /*HERE*/ return INLINE_CONST; }")
+    \\(wgsl :name inlinepart :code "const INLINE_CONST: f32 = 4.0; struct InlineData { v: f32 }\n// Values the inline part.\nfn inline_value() -> f32 { /*HERE*/ return INLINE_CONST; }")
     \\(wgsl :name use :file "use.wgsl" :imports [inlinepart])
     \\(shader-module :name root :file "root.wgsl" :imports [use])
 ;
@@ -240,19 +273,27 @@ test "T4-2 an inline part completes from the assembled unit" {
         inline_part,
         positionOf(inline_code, "/*HERE*/", 0),
     );
-    defer testing.allocator.free(part_items);
+    defer freeItems(part_items);
     for ([_][]const u8{ "INLINE_CONST", "InlineData", "inline_value", "USE_CONST", "ROOT_ONLY" }) |label| {
         try testing.expect(hasItem(part_items, label));
     }
+    try testing.expectEqualStrings(
+        "Values the inline part.",
+        documentationOf(part_items, "inline_value").?,
+    );
 
     // And the file part sees the inline module scope in its own request.
     var use_buffer: [256]u8 = undefined;
     const use_uri = try fileUri(&use_buffer, "/ws/use.wgsl");
     const file_items = try handler.computeCompletion(use_uri, positionOf(inline_use, "/*FILE_HERE*/", 0));
-    defer testing.allocator.free(file_items);
+    defer freeItems(file_items);
     try testing.expect(hasItem(file_items, "INLINE_CONST"));
     try testing.expect(hasItem(file_items, "inline_value"));
     try testing.expect(hasItem(file_items, "ROOT_ONLY"));
+    try testing.expectEqualStrings(
+        "Values the inline part.",
+        documentationOf(file_items, "inline_value").?,
+    );
 }
 
 // =========================================================================
@@ -311,7 +352,7 @@ test "T4-3 locals follow source order at the assembled cursor offset" {
     var frag_buffer: [256]u8 = undefined;
     const frag_uri = try fileUri(&frag_buffer, "/ws/frag.wgsl");
     const items = try handler.computeCompletion(frag_uri, positionOf(locals_frag, "/*HERE*/", 0));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expectEqual(@as(usize, 1), countLabel(items, "before"));
     try testing.expectEqual(@as(usize, 1), countLabel(items, "param_x"));
@@ -371,7 +412,7 @@ test "T4-4 a fragment local shadows the library name without duplicating it" {
     var frag_buffer: [256]u8 = undefined;
     const frag_uri = try fileUri(&frag_buffer, "/ws/frag.wgsl");
     const items = try handler.computeCompletion(frag_uri, positionOf(shadow_frag, "/*HERE*/", 0));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expectEqual(@as(usize, 1), countLabel(items, "shadowed"));
     try testing.expectEqualStrings("FragType", detailOf(items, "shadowed").?);
@@ -392,11 +433,15 @@ const conflict_program =
 const conflict_sup_a =
     \\const CONFLICT: f32 = 1.0;
     \\const AGREE: f32 = 7.0;
+    \\// Documented by root A.
+    \\fn shared_doc() -> f32 { return 1.0; }
 ;
 
 const conflict_sup_b =
     \\const CONFLICT: vec2<f32> = vec2<f32>(1.0, 2.0);
     \\const AGREE: f32 = 7.0;
+    \\// Documented by root B.
+    \\fn shared_doc() -> f32 { return 2.0; }
 ;
 
 const conflict_frag =
@@ -437,7 +482,7 @@ test "T4-5 conflicting root types omit the label; equal details merge" {
     var frag_buffer: [256]u8 = undefined;
     const frag_uri = try fileUri(&frag_buffer, "/ws/frag.wgsl");
     const items = try handler.computeCompletion(frag_uri, positionOf(conflict_frag, "/*HERE*/", 0));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     // `CONFLICT` is f32 in root_a and vec2<f32> in root_b: no silent
     // first-root type, so the label is not offered at all.
@@ -445,6 +490,10 @@ test "T4-5 conflicting root types omit the label; equal details merge" {
     // `AGREE` has the same detail in both roots: one item survives.
     try testing.expectEqual(@as(usize, 1), countLabel(items, "AGREE"));
     try testing.expectEqualStrings("f32", detailOf(items, "AGREE").?);
+    // The same function label and signature reached through two roots with
+    // different documentation is omitted rather than resolved by root order.
+    try testing.expect(hasItem(items, "shared_doc"));
+    try testing.expectEqualStrings("", documentationOf(items, "shared_doc").?);
     // Control: the ordinary module scope is present.
     try testing.expect(hasItem(items, "frag_fn"));
 }
@@ -497,7 +546,7 @@ test "T4-6 x. resolves fields through the assembled symbol in a sibling part" {
     var frag_buffer: [256]u8 = undefined;
     const frag_uri = try fileUri(&frag_buffer, "/ws/frag.wgsl");
     const items = try handler.computeCompletion(frag_uri, positionOf(sibling_frag, "x.", 2));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expect(hasItem(items, "sibling_field"));
     try testing.expect(hasItem(items, "sibling_other"));
@@ -580,7 +629,7 @@ test "T4-7 the member fallback requires compatible active symbols" {
         frag_uri,
         positionOf(fallback_frag, probe_needle, @intCast(probe_needle.len)),
     );
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expectEqual(@as(usize, 0), items.len);
 }
@@ -618,7 +667,7 @@ test "T4-7b same-named root structs with different fields answer nothing" {
         frag_uri,
         positionOf(hole_frag, probe_needle, @intCast(probe_needle.len)),
     );
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expectEqual(@as(usize, 0), items.len);
 }
@@ -662,12 +711,12 @@ test "T4-8 composed general completion keeps the standalone static inventories" 
     defer plain.deinit();
     try plain.openDocument("test://plain.wgsl", "", 1);
     const expected = try plain.computeCompletion("test://plain.wgsl", .{ .line = 0, .character = 0 });
-    defer testing.allocator.free(expected);
+    defer freeItems(expected);
 
     var frag_buffer: [256]u8 = undefined;
     const frag_uri = try fileUri(&frag_buffer, "/ws/frag.wgsl");
     const items = try handler.computeCompletion(frag_uri, positionOf(static_frag, "/*HERE*/", 0));
-    defer testing.allocator.free(items);
+    defer freeItems(items);
 
     try testing.expect(items.len >= expected.len);
     try expectSameItems(items[items.len - expected.len ..], expected);
@@ -713,9 +762,9 @@ test "T4-9 composed @ and vector member completions match the standalone path" {
     const at_uri = try fileUri(&at_buffer, "/ws/at.wgsl");
     try plain.openDocument("test://at.wgsl", at_frag, 1);
     const expected_at = try plain.computeCompletion("test://at.wgsl", .{ .line = 0, .character = 1 });
-    defer testing.allocator.free(expected_at);
+    defer freeItems(expected_at);
     const composed_at = try handler.computeCompletion(at_uri, .{ .line = 0, .character = 1 });
-    defer testing.allocator.free(composed_at);
+    defer freeItems(composed_at);
     try expectSameItems(composed_at, expected_at);
 
     var sw_buffer: [256]u8 = undefined;
@@ -723,8 +772,8 @@ test "T4-9 composed @ and vector member completions match the standalone path" {
     try plain.openDocument("test://sw.wgsl", swizzle_frag, 1);
     const sw_position = positionOf(swizzle_frag, "v.", 2);
     const expected_sw = try plain.computeCompletion("test://sw.wgsl", sw_position);
-    defer testing.allocator.free(expected_sw);
+    defer freeItems(expected_sw);
     const composed_sw = try handler.computeCompletion(sw_uri, sw_position);
-    defer testing.allocator.free(composed_sw);
+    defer freeItems(composed_sw);
     try expectSameItems(composed_sw, expected_sw);
 }

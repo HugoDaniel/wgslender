@@ -20,13 +20,24 @@ fn hasItem(items: []const Handler.CompletionItem, label: []const u8) bool {
     return false;
 }
 
+fn itemOf(items: []const Handler.CompletionItem, label: []const u8) ?Handler.CompletionItem {
+    for (items) |item| {
+        if (std.mem.eql(u8, item.label, label)) return item;
+    }
+    return null;
+}
+
+fn freeItems(items: []Handler.CompletionItem) void {
+    Handler.Completion.freeCompletionItems(std.testing.allocator, items);
+}
+
 test "completion: general includes keywords" {
     const source: [:0]const u8 = "fn f() { }";
     const ctx = try setup(source);
     defer teardown(ctx);
     // Position in empty function body (after space)
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "return"));
     try std.testing.expect(hasItem(items, "let"));
     try std.testing.expect(hasItem(items, "var"));
@@ -38,7 +49,7 @@ test "completion: general includes builtins" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "sin"));
     try std.testing.expect(hasItem(items, "cos"));
     try std.testing.expect(hasItem(items, "dot"));
@@ -49,7 +60,7 @@ test "completion: general includes type names" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "f32"));
     try std.testing.expect(hasItem(items, "vec3"));
     try std.testing.expect(hasItem(items, "mat4x4"));
@@ -60,7 +71,7 @@ test "completion: general includes module symbols" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 36 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "MY_CONST"));
 }
 
@@ -70,7 +81,7 @@ test "completion: after @ lists attributes" {
     defer teardown(ctx);
     // Position right after '@'
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 1 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "vertex"));
     try std.testing.expect(hasItem(items, "fragment"));
     try std.testing.expect(hasItem(items, "compute"));
@@ -86,7 +97,7 @@ test "completion: empty file returns keywords and types" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 0 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(items.len > 0);
     try std.testing.expect(hasItem(items, "fn"));
     try std.testing.expect(hasItem(items, "struct"));
@@ -96,6 +107,7 @@ test "completion: unknown document returns empty" {
     var handler = Handler.init(std.testing.allocator);
     defer handler.deinit();
     const items = try handler.computeCompletion("test://nonexistent.wgsl", .{ .line = 0, .character = 0 });
+    defer freeItems(items);
     try std.testing.expectEqual(@as(usize, 0), items.len);
 }
 
@@ -108,7 +120,7 @@ test "completion: includes user-defined structs" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 34 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "MyData"));
 }
 
@@ -117,8 +129,96 @@ test "completion: includes user-defined functions" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 27 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "helper"));
+}
+
+// =========================================================================
+// Completion documentation (doc-comment design, Task 3)
+// =========================================================================
+
+test "completion: a documented function carries its comment as documentation" {
+    const source: [:0]const u8 =
+        \\// Doubles the value.
+        \\fn scale(v: f32) -> f32 { return v * 2.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "scale") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("Doubles the value.", item.documentation);
+}
+
+test "completion: an undocumented function carries empty documentation" {
+    const source: [:0]const u8 =
+        \\fn helper() -> f32 { return 1.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "helper") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("", item.documentation);
+}
+
+test "completion: a blank line detaches a function's documentation" {
+    const source: [:0]const u8 =
+        \\// Detached note.
+        \\
+        \\fn helper() -> f32 { return 1.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "helper") orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("", item.documentation);
+}
+
+test "completion: documentation keeps the author's line breaks" {
+    const source: [:0]const u8 =
+        \\// First line.
+        \\// Second line.
+        \\fn helper() -> f32 { return 1.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "helper") orelse return error.TestUnexpectedResult;
+    // Completion documentation is markdown but does not apply hover's
+    // hard-break conversion: the lines stay plain `\n`.
+    try std.testing.expectEqualStrings("First line.\nSecond line.", item.documentation);
+}
+
+test "completion: a fence backtick run in documentation is escaped" {
+    const source: [:0]const u8 =
+        \\// Use ```wgsl fences in docs.
+        \\fn helper() -> f32 { return 1.0; }
+        \\fn main() {
+        \\  /*HERE*/
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const items = try completeAt(ctx.handler, source, "/*HERE*/");
+    defer freeItems(items);
+    const item = itemOf(items, "helper") orelse return error.TestUnexpectedResult;
+    try std.testing.expect(std.mem.indexOf(u8, item.documentation, "\\`\\`\\`") != null);
+    try std.testing.expect(std.mem.indexOf(u8, item.documentation, "```") == null);
 }
 
 test "completion: after @ includes all standard attributes" {
@@ -126,7 +226,7 @@ test "completion: after @ includes all standard attributes" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 1 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "workgroup_size"));
     try std.testing.expect(hasItem(items, "builtin"));
     try std.testing.expect(hasItem(items, "id"));
@@ -143,7 +243,7 @@ test "completion: includes all texture type names" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "texture_2d"));
     try std.testing.expect(hasItem(items, "texture_3d"));
     try std.testing.expect(hasItem(items, "texture_cube"));
@@ -156,7 +256,7 @@ test "completion: includes vector/matrix shorthands" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "vec2f"));
     try std.testing.expect(hasItem(items, "vec3u"));
     try std.testing.expect(hasItem(items, "vec4i"));
@@ -169,7 +269,7 @@ test "completion: includes control flow keywords" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "for"));
     try std.testing.expect(hasItem(items, "while"));
     try std.testing.expect(hasItem(items, "loop"));
@@ -184,7 +284,7 @@ test "completion: includes math builtins" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "abs"));
     try std.testing.expect(hasItem(items, "clamp"));
     try std.testing.expect(hasItem(items, "min"));
@@ -202,7 +302,7 @@ test "completion: includes atomic builtins" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "atomicLoad"));
     try std.testing.expect(hasItem(items, "atomicStore"));
     try std.testing.expect(hasItem(items, "atomicAdd"));
@@ -213,7 +313,7 @@ test "completion: includes texture builtins" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try ctx.handler.computeCompletion("test://file.wgsl", .{ .line = 0, .character = 9 });
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "textureSample"));
     try std.testing.expect(hasItem(items, "textureLoad"));
     try std.testing.expect(hasItem(items, "textureStore"));
@@ -247,7 +347,7 @@ test "completion: dot on an incomplete statement still offers fields" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAfter(ctx.handler, source, "p.");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "a"));
 }
 
@@ -263,7 +363,7 @@ test "completion: dot resolves the base to the enclosing function's local" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAfter(ctx.handler, source, "p.");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "fb"));
     try std.testing.expect(!hasItem(items, "fa"));
 }
@@ -289,7 +389,7 @@ test "completion: another function's locals are not offered" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(!hasItem(items, "only_in_a"));
     // Module-level names stay visible.
     try std.testing.expect(hasItem(items, "a"));
@@ -308,7 +408,7 @@ test "completion: an enclosing block's locals are offered" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "y"));
 }
 
@@ -323,7 +423,7 @@ test "completion: locals declared after the cursor are not offered" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "before"));
     try std.testing.expect(!hasItem(items, "after"));
 }
@@ -338,7 +438,7 @@ test "completion: the enclosing function's parameters are always offered" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "param_x"));
     try std.testing.expect(hasItem(items, "param_y"));
 }
@@ -356,7 +456,7 @@ test "completion: a for-loop init declaration is offered inside the body" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "i"));
 }
 
@@ -373,7 +473,7 @@ test "completion: a switch case body sees the enclosing function's locals" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "outer"));
     try std.testing.expect(hasItem(items, "inner"));
     try std.testing.expect(hasItem(items, "k"));
@@ -391,7 +491,7 @@ test "completion: a loop continuing block sees the loop body's locals" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "body_local"));
 }
 
@@ -405,7 +505,7 @@ test "completion: a sibling block's locals are not offered after it closes" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(!hasItem(items, "block_local"));
     try std.testing.expect(hasItem(items, "cond"));
 }
@@ -418,7 +518,7 @@ test "completion: at module level no function locals are offered" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAt(ctx.handler, source, "/*HERE*/");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(!hasItem(items, "hidden"));
     try std.testing.expect(hasItem(items, "a"));
 }
@@ -430,7 +530,7 @@ test "completion: dot on a vector base offers swizzle components" {
     const ctx = try setup(source);
     defer teardown(ctx);
     const items = try completeAfter(ctx.handler, source, "v.");
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "x"));
     try std.testing.expect(hasItem(items, "rgba"[0..1]));
 }
@@ -493,11 +593,11 @@ test "completion: name fallbacks hide retired locals" {
     const pos = Handler.offsetToLspPosition(source_after, @intCast(after_dot)) orelse
         return error.TestUnexpectedResult;
     const items = try ctx.handler.computeCompletion(uri, pos);
-    defer std.testing.allocator.free(items);
+    defer freeItems(items);
     try std.testing.expect(hasItem(items, "field"));
 
     // General completion has exactly one `p` item — the active module var.
     const general = try ctx.handler.computeCompletion(uri, .{ .line = 0, .character = 0 });
-    defer std.testing.allocator.free(general);
+    defer freeItems(general);
     try std.testing.expectEqual(@as(usize, 1), countLabel(general, "p"));
 }

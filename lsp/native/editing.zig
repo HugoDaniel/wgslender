@@ -22,7 +22,7 @@ pub fn handleCompletion(
         params.textDocument.uri,
         codec.fromLspKitPosition(params.position),
     ) catch return null;
-    defer h.gpa.free(items);
+    defer Handler.Completion.freeCompletionItems(h.gpa, items);
     if (items.len == 0) return null;
     const lsp_items = editing_codec.toLspKitCompletionItems(arena, items) catch return null;
     return .{ .completion_items = lsp_items };

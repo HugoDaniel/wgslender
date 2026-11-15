@@ -11,6 +11,7 @@ const PngineContext = @import("pngine_context.zig");
 const NodeAtOffset = @import("node_at_offset.zig");
 const Position = Handler.Position;
 const Builtins = wgslender.Builtins;
+const DocComment = wgslender.DocComment;
 const Lexer = wgslender.Lexer;
 const Ast = wgslender.Ast;
 
@@ -20,7 +21,96 @@ pub const CompletionItem = struct {
     label: []const u8,
     kind: CompletionKind,
     detail: []const u8 = "",
+    /// Markdown documentation for a documented function; empty otherwise.
+    /// When non-empty this is a caller-owned allocation and
+    /// `freeCompletionItems` releases it with the item slice.
+    documentation: []const u8 = "",
 };
+
+/// Release a slice returned by the completion entry points. The item slice
+/// and every non-empty `documentation` buffer are freed; `label` and `detail`
+/// stay borrowed from the analysed module, as before.
+pub fn freeCompletionItems(gpa: std.mem.Allocator, items: []CompletionItem) void {
+    for (items) |item| {
+        if (item.documentation.len > 0) gpa.free(item.documentation);
+    }
+    gpa.free(items);
+}
+
+/// Copy items whose `documentation` may borrow a request-scoped arena into a
+/// slice owned by `gpa`, duplicating each non-empty documentation buffer. The
+/// result is released with `freeCompletionItems`.
+fn ownCompletionItems(gpa: std.mem.Allocator, items: []const CompletionItem) ![]CompletionItem {
+    const out = try gpa.alloc(CompletionItem, items.len);
+    var owned: usize = 0;
+    errdefer {
+        for (out[0..owned]) |item| {
+            if (item.documentation.len > 0) gpa.free(item.documentation);
+        }
+        gpa.free(out);
+    }
+    for (items, 0..) |item, i| {
+        out[i] = item;
+        if (item.documentation.len > 0) {
+            out[i].documentation = try gpa.dupe(u8, item.documentation);
+        }
+        owned = i + 1;
+    }
+    return out;
+}
+
+/// The documentation attached to the module function named by `sym_idx`, as
+/// completion markdown, or `""` when the symbol is not a function or has no
+/// attached comment. `module_text` is the text in which `module`'s byte
+/// offsets are expressed: the assembled unit for a composed root, the open
+/// document otherwise.
+fn functionDocumentation(
+    gpa: std.mem.Allocator,
+    module: *const Ast.Module,
+    module_text: []const u8,
+    sym_idx: Ast.SymbolIndex,
+) ![]const u8 {
+    if (!sym_idx.isValid()) return "";
+    for (module.declarations.items) |decl| {
+        if (decl.nameRef() != sym_idx) continue;
+        switch (decl) {
+            .function => {},
+            else => return "",
+        }
+        const raw = (try DocComment.attached(gpa, module_text, decl.declSpan().start)) orelse return "";
+        defer gpa.free(raw);
+        return try completionMarkdown(gpa, raw);
+    }
+    return "";
+}
+
+/// Render extracted documentation as completion markdown. `DocComment`
+/// already normalises line endings and strips the comment markers; a run of
+/// three or more backticks is escaped so the prose cannot open a fence.
+/// Unlike hover, completion keeps single newlines as authored — the client
+/// reflows the short description panel, so no hard-break conversion is
+/// applied.
+fn completionMarkdown(gpa: std.mem.Allocator, doc: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var i: usize = 0;
+    while (i < doc.len) {
+        if (doc[i] != '`') {
+            try out.append(gpa, doc[i]);
+            i += 1;
+            continue;
+        }
+        var end = i;
+        while (end < doc.len and doc[end] == '`') end += 1;
+        if (end - i >= 3) {
+            for (i..end) |_| try out.appendSlice(gpa, "\\`");
+        } else {
+            try out.appendSlice(gpa, doc[i..end]);
+        }
+        i = end;
+    }
+    return out.toOwnedSlice(gpa);
+}
 
 pub const CompletionKind = enum(u8) {
     variable,
@@ -61,9 +151,9 @@ pub fn computeCompletion(handler: *Handler, uri: []const u8, position: Position)
 }
 
 /// Complete at a position in a part-addressed document (an inline `:code`
-/// part). Only the label/kind/detail items exist — `CompletionItem` has no
-/// location field, so no URI is attached; a virtual-document request goes
-/// through `computeCompletion` with the virtual URI instead.
+/// part). Only label/kind/detail/documentation items exist — `CompletionItem`
+/// has no location field, so no URI is attached; a virtual-document request
+/// goes through `computeCompletion` with the virtual URI instead.
 pub fn computeCompletionForPart(
     handler: *Handler,
     part: PngineContext.OriginKey,
@@ -93,7 +183,7 @@ fn standaloneCompletion(handler: *Handler, uri: []const u8, position: Position) 
         return memberCompletion(handler, uri, source, offset);
     }
 
-    return generalCompletion(handler, uri, offset);
+    return generalCompletion(handler, uri, offset, source);
 }
 
 /// Completion for one or more composed contexts. The trigger and cursor are
@@ -411,12 +501,16 @@ const ScopedItem = struct {
     label: []const u8,
     kind: CompletionKind,
     detail: []const u8,
+    /// Arena-owned until the caller copies the surviving items into
+    /// handler-owned storage.
+    documentation: []const u8 = "",
 };
 
 const MergedItem = struct {
     label: []const u8,
     kind: CompletionKind,
     detail: []const u8,
+    documentation: []const u8 = "",
     /// Two roots (or two active declarations) disagree on this label's
     /// kind or non-empty type detail. The label is then not offered at all
     /// rather than resolved by root/document order.
@@ -432,9 +526,11 @@ fn findMerged(items: []MergedItem, label: []const u8) ?*MergedItem {
 
 /// Merge one completion group by label. Empty details are unknown and
 /// compatible with anything; two different non-empty details conflict.
-/// `shadowed_len` is the number of entries already owned by a higher
-/// priority group (visible locals): labels in that prefix are not duplicated
-/// or replaced by this group.
+/// Documentation is stricter: only identical text survives a merge; any
+/// disagreement — including one side undocumented — omits it rather than
+/// taking the first root's text. `shadowed_len` is the number of entries
+/// already owned by a higher priority group (visible locals): labels in that
+/// prefix are not duplicated or replaced by this group.
 fn mergeScopedItems(
     gpa: std.mem.Allocator,
     merged: *std.ArrayList(MergedItem),
@@ -449,16 +545,35 @@ fn mergeScopedItems(
                 existing.conflict = true;
                 continue;
             }
-            if (item.detail.len == 0) continue;
+            if (item.detail.len == 0) {
+                mergeDocumentation(existing, item.documentation);
+                continue;
+            }
             if (existing.detail.len == 0) {
                 existing.detail = item.detail;
             } else if (!std.mem.eql(u8, existing.detail, item.detail)) {
                 existing.conflict = true;
+                continue;
             }
+            mergeDocumentation(existing, item.documentation);
             continue;
         }
-        try merged.append(gpa, .{ .label = item.label, .kind = item.kind, .detail = item.detail });
+        try merged.append(gpa, .{
+            .label = item.label,
+            .kind = item.kind,
+            .detail = item.detail,
+            .documentation = item.documentation,
+        });
     }
+}
+
+/// Identical documentation merges; any disagreement omits it. The arena that
+/// owns both buffers reclaims the dropped text when the request finishes.
+fn mergeDocumentation(existing: *MergedItem, incoming: []const u8) void {
+    if (existing.documentation.len == 0 and incoming.len == 0) return;
+    if (existing.documentation.len > 0 and incoming.len > 0 and
+        std.mem.eql(u8, existing.documentation, incoming)) return;
+    existing.documentation = "";
 }
 
 /// General completion over every containing root. `VisibleLocals` is
@@ -470,6 +585,11 @@ fn composedGeneralCompletion(handler: *Handler, contexts: []Handler.RequestConte
     defer locals.deinit(handler.gpa);
     var globals: std.ArrayList(ScopedItem) = .empty;
     defer globals.deinit(handler.gpa);
+    // Intermediate documentation is request-scoped: the arena reclaims every
+    // candidate, including those a later root's conflicting text displaces.
+    var docs: std.heap.ArenaAllocator = .init(handler.gpa);
+    defer docs.deinit();
+    const docs_gpa = docs.allocator();
 
     for (contexts) |*context| {
         const analysis = PngineContext.analysisFor(handler, context) catch |err| switch (err) {
@@ -477,6 +597,9 @@ fn composedGeneralCompletion(handler: *Handler, contexts: []Handler.RequestConte
             else => continue,
         };
         const module = analysis.module orelse continue;
+        // Declaration offsets are expressed in this root's assembled unit;
+        // reading docs from the request fragment would land on wrong bytes.
+        const module_text: []const u8 = PngineContext.assembledText(context) orelse "";
 
         var visible = VisibleLocals.collect(handler.gpa, module, context.assembled_offset);
         defer visible.deinit(handler.gpa);
@@ -489,11 +612,23 @@ fn composedGeneralCompletion(handler: *Handler, contexts: []Handler.RequestConte
             if (sym.original_name.len == 0) continue;
 
             const symbol_index: u32 = @intCast(idx);
+            const sym_ref: Ast.SymbolIndex = @enumFromInt(idx);
             const detail = if (analysis.symbol_types.get(symbol_index)) |t| t.string() else "";
             const label = sym.original_name;
 
             switch (sym.kind) {
-                .function => try globals.append(handler.gpa, .{ .label = label, .kind = .function, .detail = detail }),
+                .function => {
+                    const documentation = if (module_text.len > 0)
+                        try functionDocumentation(docs_gpa, module, module_text, sym_ref)
+                    else
+                        "";
+                    try globals.append(handler.gpa, .{
+                        .label = label,
+                        .kind = .function,
+                        .detail = detail,
+                        .documentation = documentation,
+                    });
+                },
                 .@"struct" => try globals.append(handler.gpa, .{ .label = label, .kind = .struct_type, .detail = detail }),
                 .parameter, .let, .@"var" => {
                     // Module-scope `var`s stay visible everywhere;
@@ -521,10 +656,15 @@ fn composedGeneralCompletion(handler: *Handler, contexts: []Handler.RequestConte
     defer items.deinit(handler.gpa);
     for (merged.items) |entry| {
         if (entry.conflict) continue;
-        try items.append(handler.gpa, .{ .label = entry.label, .kind = entry.kind, .detail = entry.detail });
+        try items.append(handler.gpa, .{
+            .label = entry.label,
+            .kind = entry.kind,
+            .detail = entry.detail,
+            .documentation = entry.documentation,
+        });
     }
     try appendStaticCompletions(handler, &items);
-    return try handler.gpa.dupe(CompletionItem, items.items);
+    return try ownCompletionItems(handler.gpa, items.items);
 }
 
 /// The standalone inventories every completion path ends with, in the same
@@ -650,9 +790,14 @@ fn collectModuleLevel(gpa: std.mem.Allocator, module: *const Ast.Module) std.Aut
     return set;
 }
 
-fn generalCompletion(handler: *Handler, uri: []const u8, offset: u32) ![]CompletionItem {
+fn generalCompletion(handler: *Handler, uri: []const u8, offset: u32, source: []const u8) ![]CompletionItem {
     var items: std.ArrayList(CompletionItem) = .empty;
     defer items.deinit(handler.gpa);
+    // Intermediate documentation is request-scoped; `ownCompletionItems`
+    // copies the surviving text into handler-owned storage.
+    var docs: std.heap.ArenaAllocator = .init(handler.gpa);
+    defer docs.deinit();
+    const docs_gpa = docs.allocator();
 
     // Module-level symbols from analysis, plus whatever locals are in scope
     // at the cursor.
@@ -681,7 +826,18 @@ fn generalCompletion(handler: *Handler, uri: []const u8, offset: u32) ![]Complet
                     else => continue,
                 };
                 const detail = if (analysis.symbol_types.get(@intCast(idx))) |t| t.string() else "";
-                try items.append(handler.gpa, .{ .label = sym.original_name, .kind = kind, .detail = detail });
+                // Standalone AST offsets are expressed in the open document's
+                // own source; only functions carry completion documentation.
+                const documentation: []const u8 = if (kind == .function)
+                    try functionDocumentation(docs_gpa, module, source, @enumFromInt(idx))
+                else
+                    "";
+                try items.append(handler.gpa, .{
+                    .label = sym.original_name,
+                    .kind = kind,
+                    .detail = detail,
+                    .documentation = documentation,
+                });
             }
         }
     } else |_| {}
@@ -690,5 +846,5 @@ fn generalCompletion(handler: *Handler, uri: []const u8, offset: u32) ![]Complet
     // the composed path so the inventories cannot drift.
     try appendStaticCompletions(handler, &items);
 
-    return try handler.gpa.dupe(CompletionItem, items.items);
+    return try ownCompletionItems(handler.gpa, items.items);
 }

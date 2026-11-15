@@ -19,7 +19,7 @@ pub const Ctx = struct {
 pub fn handleCompletion(ctx: Ctx, root: std.json.ObjectMap, id: ?std.json.Value) void {
     const p = json.extractUriAndPosition(root) orelse return ctx.sendResult(id, "null");
     const items = ctx.handler.computeCompletion(p.uri, .{ .line = p.line, .character = p.char }) catch return ctx.sendResult(id, "null");
-    defer ctx.handler.gpa.free(items);
+    defer Handler.Completion.freeCompletionItems(ctx.handler.gpa, items);
     if (items.len == 0) return ctx.sendResult(id, "null");
 
     var buf: std.ArrayList(u8) = .empty;
