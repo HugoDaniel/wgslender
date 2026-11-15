@@ -55,6 +55,10 @@ pub const Diagnostic = @import("Diagnostic.zig");
 pub const Types = @import("Types.zig");
 pub const SourceMap = @import("SourceMap.zig");
 pub const Edits = @import("Edits.zig");
+/// Documentation-comment extraction: the comment block attached to a
+/// declaration, with its `//`/`/* */` markers stripped. Shared by the LSP
+/// hover/completion surfaces and any future CLI/reflect consumer.
+pub const DocComment = @import("DocComment.zig");
 
 // --- Experimental ---
 /// Composable pipeline. `Pipeline.Pass` is the public sequence-of-steps
@@ -533,6 +537,7 @@ comptime {
     _ = Pipeline;
     _ = @import("WasmBinary.zig");
     _ = Edits;
+    _ = DocComment;
     _ = StableId;
     _ = Linter;
     _ = MultiVisitor;

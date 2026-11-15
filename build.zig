@@ -754,6 +754,8 @@ pub fn build(b: *std.Build) void {
     _ = addTestStep(b, test_step, "tests/const_eval_test.zig", target, optimize, &.{w});
     // Edits tests — library-level rename / text edit primitives
     _ = addTestStep(b, test_step, "tests/edits_test.zig", target, optimize, &.{w});
+    // DocComment tests — the documentation block attached to a declaration
+    _ = addTestStep(b, test_step, "tests/doc_comment_test.zig", target, optimize, &.{w});
     // StableId tests — reparse-stable symbol identifiers
     _ = addTestStep(b, test_step, "tests/stable_id_test.zig", target, optimize, &.{w});
     // Declaration / type span tests — spans on AST, removeDeclarationEdit,
