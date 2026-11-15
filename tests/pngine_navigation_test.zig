@@ -738,6 +738,192 @@ test "T8 sibling const, function, and type hover map back to the fragment" {
     );
 }
 
+const doc_parts_program =
+    \\(wgsl :name lib :file "lib.wgsl")
+    \\(wgsl :name frag :file "frag.wgsl" :imports [lib])
+    \\(shader-module :name root :file "root.wgsl" :imports [frag])
+;
+
+const doc_parts_pad = "// 0123456789abcdef0123456789abcdef\n";
+
+const doc_parts_frag =
+    \\fn lit(v: vec3<f32>) -> f32 {
+    \\  return shade(v);
+    \\}
+    \\
+;
+
+const doc_parts_root =
+    \\@fragment
+    \\fn fs_main() -> @location(0) vec4<f32> {
+    \\  return vec4<f32>(lit(vec3<f32>(1.0)));
+    \\}
+    \\
+;
+
+/// A library large enough that `shade` sits more than a kilobyte past the
+/// fragment's author EOF, so reading the fragment's bytes at the declaration's
+/// higher offset can only answer the wrong question.
+fn buildDocPartsLib(allocator: std.mem.Allocator) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+    for (0..40) |_| try out.appendSlice(allocator, doc_parts_pad);
+    try out.appendSlice(
+        allocator,
+        "// The gain applied to the scene.\n" ++
+            "const GAIN: f32 = 2.0;\n\n" ++
+            "// A point light in the scene.\n" ++
+            "struct Light {\n  dir: vec3<f32>,\n}\n\n" ++
+            "// Returns the light's x axis.\n" ++
+            "fn shade(light: Light) -> f32 {\n  return light.dir.x * GAIN;\n}\n\n" ++
+            "// A trailing neighbour doc that does not belong to shade.\n" ++
+            "fn unused() -> f32 { return 0.0; }\n",
+    );
+    return out.toOwnedSlice(allocator);
+}
+
+test "library function documentation crosses the assembly into a fragment hover" {
+    var fake = FakeProvider.init(testing.allocator);
+    defer fake.deinit();
+    const lib = try buildDocPartsLib(testing.allocator);
+    defer testing.allocator.free(lib);
+    try fake.addFile("/ws/program.sjon", doc_parts_program);
+    try fake.addFile("/ws/lib.wgsl", lib);
+    try fake.addFile("/ws/frag.wgsl", doc_parts_frag);
+    try fake.addFile("/ws/root.wgsl", doc_parts_root);
+
+    var store: Store = undefined;
+    var handler: Handler = undefined;
+    try bindStore(&fake, &store, &handler);
+    defer handler.deinit();
+    defer store.deinit();
+
+    var uri_buffer: [512]u8 = undefined;
+    const frag_uri = try fileUri(&uri_buffer, "/ws/frag.wgsl");
+    const call_position = positionOf(doc_parts_frag, "shade", 1);
+
+    // Premise: the request's author offset and the assembled offset the
+    // analysis answers at differ by more than a kilobyte.
+    const contexts = try Handler.contextsAt(&handler, frag_uri, call_position);
+    defer Handler.freeContexts(&handler, contexts);
+    try testing.expectEqual(@as(usize, 1), contexts.len);
+    try testing.expect(contexts[0].assembled_offset > contexts[0].author_offset + 1024);
+
+    const hover = (try handler.computeHover(frag_uri, call_position)) orelse
+        return error.MissingHover;
+    defer testing.allocator.free(hover.contents);
+
+    // The signature and the library function's own block both come from the
+    // assembled unit: the fragment's bytes contain neither.
+    try testing.expect(std.mem.indexOf(u8, hover.contents, "fn shade(") != null);
+    try testing.expect(std.mem.indexOf(u8, hover.contents, "Returns the light's x axis.") != null);
+    // Strict adjacency: only the block above `fn shade` attaches, so the
+    // documented neighbours in the same assembled unit never leak in.
+    try testing.expect(std.mem.indexOf(u8, hover.contents, "The gain applied to the scene.") == null);
+    try testing.expect(std.mem.indexOf(u8, hover.contents, "A point light in the scene.") == null);
+    try testing.expect(std.mem.indexOf(u8, hover.contents, "A trailing neighbour doc") == null);
+    try testing.expectEqualDeep(
+        @as(?Handler.Range, rangeIn(doc_parts_frag, "shade", 0, 5)),
+        @as(?Handler.Range, hover.range),
+    );
+}
+
+const doc_leak_program =
+    \\(wgsl :name frag :file "frag.wgsl")
+    \\(shader-module :name root :file "root.wgsl" :imports [frag])
+;
+
+const doc_leak_frag =
+    \\// Halves the incoming scene value before the root mixes it.
+    \\fn half(v: f32) -> f32 {
+    \\  return v * 0.5;
+    \\}
+    \\
+;
+
+const doc_leak_root_tail =
+    \\@fragment
+    \\fn fs_main() -> @location(0) vec4<f32> {
+    \\  return vec4<f32>(half(1.0));
+    \\}
+    \\
+;
+
+/// Build the root so a comment in the root's *author* bytes ends immediately
+/// before `fn_offset`, the assembled offset of the fragment's declaration.
+/// The fragment is first in the assembly (it has no directives and imports
+/// nothing), so its author offset and assembled offset agree; an
+/// implementation that extracts documentation from the request's author text
+/// would read this root comment as the fragment function's doc.
+fn buildDocLeakRoot(allocator: std.mem.Allocator, fn_offset: u32) ![]u8 {
+    const decoy = "// Stale root note: not for this declaration.";
+    const decoy_start = @as(usize, fn_offset) - 1 - decoy.len;
+    if (decoy_start < 3) return error.TestFixtureTooShort;
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+    try out.appendSlice(allocator, "//");
+    try out.appendNTimes(allocator, ' ', decoy_start - 3);
+    try out.append(allocator, '\n');
+    try out.appendSlice(allocator, decoy);
+    try out.append(allocator, '\n');
+    try out.appendSlice(allocator, doc_leak_root_tail);
+    return out.toOwnedSlice(allocator);
+}
+
+test "a root comment never leaks onto a fragment declaration's documentation" {
+    const fn_offset = offsetOf(doc_leak_frag, "fn half", 0);
+    const root = try buildDocLeakRoot(testing.allocator, fn_offset);
+    defer testing.allocator.free(root);
+
+    // Premise of the leak check: the decoy comment ends on the line above
+    // the assembled offset of the fragment's `fn half`.
+    const decoy = "// Stale root note: not for this declaration.";
+    const offset: usize = fn_offset;
+    try testing.expectEqual(@as(u8, '\n'), root[offset - 1]);
+    try testing.expectEqualStrings(
+        decoy,
+        root[offset - 1 - decoy.len .. offset - 1],
+    );
+
+    var fake = FakeProvider.init(testing.allocator);
+    defer fake.deinit();
+    try fake.addFile("/ws/program.sjon", doc_leak_program);
+    try fake.addFile("/ws/frag.wgsl", doc_leak_frag);
+    try fake.addFile("/ws/root.wgsl", root);
+
+    var store: Store = undefined;
+    var handler: Handler = undefined;
+    try bindStore(&fake, &store, &handler);
+    defer handler.deinit();
+    defer store.deinit();
+
+    var uri_buffer: [512]u8 = undefined;
+    const root_uri = try fileUri(&uri_buffer, "/ws/root.wgsl");
+
+    // Hovered at its call site in the root: the documentation must be the
+    // fragment's own comment, read from the assembled unit, not the root's
+    // bytes at that offset.
+    const hover = (try handler.computeHover(root_uri, positionOf(root, "half", 1))) orelse
+        return error.MissingHover;
+    defer testing.allocator.free(hover.contents);
+
+    try testing.expect(std.mem.indexOf(
+        u8,
+        hover.contents,
+        "Halves the incoming scene value before the root mixes it.",
+    ) != null);
+    try testing.expect(std.mem.indexOf(
+        u8,
+        hover.contents,
+        "Stale root note: not for this declaration.",
+    ) == null);
+    try testing.expectEqualDeep(
+        @as(?Handler.Range, rangeIn(root, "half", 0, 4)),
+        @as(?Handler.Range, hover.range),
+    );
+}
+
 test "T12 builtin hover still resolves through the context path" {
     const program =
         \\(wgsl :name frag :file "frag.wgsl")
