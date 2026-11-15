@@ -17,6 +17,7 @@ const Position = Handler.Position;
 const Range = Handler.Range;
 const Ast = wgslender.Ast;
 const Builtins = wgslender.Builtins;
+const DocComment = wgslender.DocComment;
 
 pub const HoverResult = struct {
     contents: []const u8,
@@ -122,8 +123,12 @@ fn hoverForContexts(handler: *Handler, contexts: []Handler.RequestContext) !?Hov
             else => continue,
         };
         const module = analysis.module orelse continue;
+        // All AST offsets are expressed in the assembled unit for a composed
+        // context, and in the open document for a standalone one. The doc
+        // extractor must read that same byte space.
+        const module_text: []const u8 = PngineContext.assembledText(context) orelse author.text;
 
-        const found = (try nodeHover(handler, analysis, module, NodeAtOffset.find(module, context.assembled_offset))) orelse
+        const found = (try nodeHover(handler, analysis, module, module_text, NodeAtOffset.find(module, context.assembled_offset))) orelse
             continue;
         errdefer handler.gpa.free(found.contents);
         successful += 1;
@@ -188,13 +193,22 @@ const NodeHover = struct {
 
 /// Build the markdown payload for one AST node. `loc`/`len` are in the
 /// module's own (assembled or author) coordinate space; the caller maps them
-/// back to the request document.
+/// back to the request document. `module_text` is the text those offsets are
+/// expressed in — assembled for a composed context, the author's document
+/// otherwise.
 fn nodeHover(
     handler: *Handler,
     analysis: *const wgslender.Validator.AnalysisResult,
     module: *const Ast.Module,
+    module_text: []const u8,
     node: NodeAtOffset.NodeAtPosition,
 ) !?NodeHover {
+    const doc_text = try attachedDocForNode(handler.gpa, module, module_text, node);
+    defer if (doc_text) |text| handler.gpa.free(text);
+    const prose_buf: ?[]u8 = if (doc_text) |text| try hoverDocProse(handler.gpa, text) else null;
+    defer if (prose_buf) |text| handler.gpa.free(text);
+    const prose: []const u8 = prose_buf orelse "";
+
     var buf: [1024]u8 = undefined;
     switch (node) {
         .ident => |id| {
@@ -216,7 +230,7 @@ fn nodeHover(
                     // For functions, show full signature
                     if (t == .function) {
                         if (formatFunctionSignature(&buf, module, id.ref, t.function)) |sig| {
-                            break :blk try fenced(handler.gpa, sig, "");
+                            break :blk try fenced(handler.gpa, sig, prose);
                         }
                     }
                     const type_str = t.string();
@@ -224,14 +238,14 @@ fn nodeHover(
                     if (sym.kind == .@"const") {
                         if (analysis.const_values.get(id.ref.index())) |val| {
                             const len = (std.fmt.bufPrint(&buf, "({s}) {s}: {s} = {d}", .{ kind_str, id.name, type_str, val }) catch return null).len;
-                            break :blk try fenced(handler.gpa, buf[0..len], "");
+                            break :blk try fenced(handler.gpa, buf[0..len], prose);
                         }
                     }
                     const len = (std.fmt.bufPrint(&buf, "({s}) {s}: {s}", .{ kind_str, id.name, type_str }) catch return null).len;
-                    break :blk try fenced(handler.gpa, buf[0..len], "");
+                    break :blk try fenced(handler.gpa, buf[0..len], prose);
                 }
                 const len = (std.fmt.bufPrint(&buf, "({s}) {s}: unknown", .{ kind_str, id.name }) catch return null).len;
-                break :blk try fenced(handler.gpa, buf[0..len], "");
+                break :blk try fenced(handler.gpa, buf[0..len], prose);
             };
             return .{
                 .contents = contents,
@@ -248,7 +262,7 @@ fn nodeHover(
                     // For functions, show full signature
                     if (t == .function) {
                         if (formatFunctionSignature(&buf, module, dn.sym_idx, t.function)) |sig| {
-                            break :blk try fenced(handler.gpa, sig, "");
+                            break :blk try fenced(handler.gpa, sig, prose);
                         }
                     }
                     const type_str = t.string();
@@ -256,14 +270,14 @@ fn nodeHover(
                     if (sym.kind == .@"const") {
                         if (analysis.const_values.get(dn.sym_idx.index())) |val| {
                             const len = (std.fmt.bufPrint(&buf, "({s}) {s}: {s} = {d}", .{ kind_str, sym.original_name, type_str, val }) catch return null).len;
-                            break :blk try fenced(handler.gpa, buf[0..len], "");
+                            break :blk try fenced(handler.gpa, buf[0..len], prose);
                         }
                     }
                     const len = (std.fmt.bufPrint(&buf, "({s}) {s}: {s}", .{ kind_str, sym.original_name, type_str }) catch return null).len;
-                    break :blk try fenced(handler.gpa, buf[0..len], "");
+                    break :blk try fenced(handler.gpa, buf[0..len], prose);
                 }
                 const len = (std.fmt.bufPrint(&buf, "({s}) {s}", .{ kind_str, sym.original_name }) catch return null).len;
-                break :blk try fenced(handler.gpa, buf[0..len], "");
+                break :blk try fenced(handler.gpa, buf[0..len], prose);
             };
             return .{
                 .contents = contents,
@@ -276,7 +290,7 @@ fn nodeHover(
                 const layout = try formatStructLayout(handler.gpa, tr.name, st);
                 defer handler.gpa.free(layout);
                 return .{
-                    .contents = try fenced(handler.gpa, layout, ""),
+                    .contents = try fenced(handler.gpa, layout, prose),
                     .loc = tr.loc,
                     .len = @intCast(tr.name.len),
                 };
@@ -286,9 +300,9 @@ fn nodeHover(
         .member_access => |ma| {
             // Try to resolve the base expression's type and show field type
             const contents: []const u8 = blk: {
-                const base_sym_idx = resolveExprSymbol(ma.base) orelse break :blk try fenced(handler.gpa, ma.member, "");
-                if (!base_sym_idx.isValid()) break :blk try fenced(handler.gpa, ma.member, "");
-                const base_type = analysis.symbol_types.get(base_sym_idx.index()) orelse break :blk try fenced(handler.gpa, ma.member, "");
+                const base_sym_idx = resolveExprSymbol(ma.base) orelse break :blk try fenced(handler.gpa, ma.member, prose);
+                if (!base_sym_idx.isValid()) break :blk try fenced(handler.gpa, ma.member, prose);
+                const base_type = analysis.symbol_types.get(base_sym_idx.index()) orelse break :blk try fenced(handler.gpa, ma.member, prose);
                 // Dereference pointers/references to get the underlying type
                 const resolved: wgslender.Types.Type = switch (base_type) {
                     .reference => |r| r.element,
@@ -298,19 +312,19 @@ fn nodeHover(
                 switch (resolved) {
                     .@"struct" => |st| {
                         if (st.getField(ma.member)) |field| {
-                            const len = (std.fmt.bufPrint(&buf, "(field) {s}: {s}", .{ ma.member, field.typ.string() }) catch break :blk try fenced(handler.gpa, ma.member, "")).len;
-                            break :blk try fenced(handler.gpa, buf[0..len], "");
+                            const len = (std.fmt.bufPrint(&buf, "(field) {s}: {s}", .{ ma.member, field.typ.string() }) catch break :blk try fenced(handler.gpa, ma.member, prose)).len;
+                            break :blk try fenced(handler.gpa, buf[0..len], prose);
                         }
                     },
                     .vector => |v| {
                         if (ma.member.len == 1) {
-                            const len = (std.fmt.bufPrint(&buf, "(swizzle) {s}: {s}", .{ ma.member, v.element.string() }) catch break :blk try fenced(handler.gpa, ma.member, "")).len;
-                            break :blk try fenced(handler.gpa, buf[0..len], "");
+                            const len = (std.fmt.bufPrint(&buf, "(swizzle) {s}: {s}", .{ ma.member, v.element.string() }) catch break :blk try fenced(handler.gpa, ma.member, prose)).len;
+                            break :blk try fenced(handler.gpa, buf[0..len], prose);
                         }
                     },
                     else => {},
                 }
-                break :blk try fenced(handler.gpa, ma.member, "");
+                break :blk try fenced(handler.gpa, ma.member, prose);
             };
             return .{
                 .contents = contents,
@@ -338,13 +352,134 @@ fn nodeHover(
                 pos += v.len;
             }
             return .{
-                .contents = try fenced(handler.gpa, buf[0..pos], ""),
+                .contents = try fenced(handler.gpa, buf[0..pos], prose),
                 .loc = be.loc,
                 .len = be.op_len,
             };
         },
         .none => return null,
     }
+}
+
+/// The declaration a symbol names, if it is a module declaration. Locals and
+/// parameters are deliberately not in `module.declarations`, so they never
+/// resolve here.
+fn declForSymbol(module: *const Ast.Module, sym: Ast.SymbolIndex) ?Ast.Decl {
+    if (!sym.isValid()) return null;
+    for (module.declarations.items) |decl| {
+        if (decl.nameRef() == sym) return decl;
+    }
+    return null;
+}
+
+/// The struct member a symbol names, if it is one. Members are resolved by
+/// symbol identity, never by the hovered token's spelling.
+fn structMemberForSymbol(module: *const Ast.Module, sym: Ast.SymbolIndex) ?*const Ast.StructMember {
+    if (!sym.isValid()) return null;
+    for (module.declarations.items) |decl| {
+        switch (decl) {
+            .@"struct" => |s| {
+                for (s.members.items) |*member| {
+                    if (member.name == sym) return member;
+                }
+            },
+            else => {},
+        }
+    }
+    return null;
+}
+
+fn memberDocStart(module: *const Ast.Module, member: *const Ast.StructMember) u32 {
+    if (member.attributes.items.len > 0) return member.attributes.items[0].loc;
+    return module.symbols.items[member.name.index()].loc;
+}
+
+/// Start offset of the documentation anchor for a hovered node. Declarations
+/// use their full syntactic span (which starts at the first `@` attribute);
+/// struct members use their first attribute or their name.
+fn docStartForNode(module: *const Ast.Module, node: NodeAtOffset.NodeAtPosition) ?u32 {
+    switch (node) {
+        .decl_name => |dn| return symbolDocStart(module, dn.sym_idx),
+        .ident => |id| return symbolDocStart(module, id.ref),
+        .type_ref => |tr| {
+            const decl = declForSymbol(module, tr.ref) orelse return null;
+            const start = decl.declSpan().start;
+            return switch (decl) {
+                .@"struct" => start,
+                else => null,
+            };
+        },
+        .member_access => |ma| {
+            const member = structMemberForSymbol(module, ma.ref) orelse return null;
+            return memberDocStart(module, member);
+        },
+        .binary_expr, .none => return null,
+    }
+}
+
+fn symbolDocStart(module: *const Ast.Module, sym: Ast.SymbolIndex) ?u32 {
+    if (declForSymbol(module, sym)) |decl| return decl.declSpan().start;
+    if (structMemberForSymbol(module, sym)) |member| return memberDocStart(module, member);
+    return null;
+}
+
+fn attachedDocForNode(
+    gpa: std.mem.Allocator,
+    module: *const Ast.Module,
+    module_text: []const u8,
+    node: NodeAtOffset.NodeAtPosition,
+) !?[]u8 {
+    const start = docStartForNode(module, node) orelse return null;
+    return DocComment.attached(gpa, module_text, start);
+}
+
+/// Format extracted documentation as hover prose: normalise line endings,
+/// turn a single newline between text lines into a markdown hard break, keep
+/// blank lines as paragraph separators, and escape every backtick in a run of
+/// three or more so a comment can never open a fence.
+fn hoverDocProse(gpa: std.mem.Allocator, doc: []const u8) ![]u8 {
+    var normalized: std.ArrayList(u8) = .empty;
+    defer normalized.deinit(gpa);
+    var index: usize = 0;
+    while (index < doc.len) : (index += 1) {
+        if (doc[index] == '\r') {
+            if (index + 1 < doc.len and doc[index + 1] == '\n') index += 1;
+            try normalized.append(gpa, '\n');
+        } else {
+            try normalized.append(gpa, doc[index]);
+        }
+    }
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var i: usize = 0;
+    while (i < normalized.items.len) {
+        if (normalized.items[i] == '`') {
+            var end = i;
+            while (end < normalized.items.len and normalized.items[end] == '`') end += 1;
+            const run = end - i;
+            if (run >= 3) {
+                for (0..run) |_| try out.appendSlice(gpa, "\\`");
+            } else {
+                try out.appendSlice(gpa, normalized.items[i..end]);
+            }
+            i = end;
+        } else if (normalized.items[i] == '\n') {
+            var end = i;
+            while (end < normalized.items.len and normalized.items[end] == '\n') end += 1;
+            const run = end - i;
+            if (run == 1 and i > 0 and end < normalized.items.len) {
+                try out.appendSlice(gpa, "  \n");
+            } else {
+                try out.appendSlice(gpa, normalized.items[i..end]);
+            }
+            i = end;
+        } else {
+            try out.append(gpa, normalized.items[i]);
+            i += 1;
+        }
+    }
+    return try out.toOwnedSlice(gpa);
 }
 
 /// Map one node's module-local range back to the request's document. A

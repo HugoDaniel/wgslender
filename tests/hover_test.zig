@@ -619,3 +619,222 @@ test "hover: const multiplication evaluated" {
         try std.testing.expect(std.mem.indexOf(u8, r.contents, "128") != null);
     }
 }
+
+test "hover: a function shows its // documentation" {
+    const source: [:0]const u8 = "// Doubles the value.\nfn scale(v: f32) -> f32 { return v * 2.0; }";
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "scale") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "```wgsl") != null);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "fn scale(") != null);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "Doubles the value.") != null);
+}
+
+test "hover: a documented function's call site shows its documentation" {
+    const source: [:0]const u8 =
+        \\// Doubles the value.
+        \\fn scale(v: f32) -> f32 { return v * 2.0; }
+        \\fn main() -> f32 { return scale(1.0); }
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const call = std.mem.lastIndexOf(u8, source, "scale") orelse return error.TestUnexpectedResult;
+    const pos = Handler.offsetToLspPosition(source, @intCast(call)) orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "Doubles the value.") != null);
+}
+
+test "hover: a /** */ block shows its body without the star gutter" {
+    const source: [:0]const u8 =
+        "/**\n * Multiplies a value by two.\n *\n *   @param v  the value\n */\nfn scale(v: f32) -> f32 { return v * 2.0; }";
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "scale") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "Multiplies a value by two.") != null);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "@param v") != null);
+    var lines = std.mem.splitScalar(u8, result.?.contents, '\n');
+    while (lines.next()) |line| {
+        try std.testing.expect(!std.mem.eql(u8, std.mem.trim(u8, line, " \t"), "*"));
+    }
+}
+
+test "hover: a blank line above the declaration means no documentation" {
+    const source: [:0]const u8 = "// note\n\nfn f() {}";
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "f()") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "note") == null);
+}
+
+test "hover: a struct type reference shows its documentation" {
+    const source: [:0]const u8 =
+        \\// A material.
+        \\struct M { x: f32 }
+        \\fn f(m: M) {}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const type_ref = std.mem.lastIndexOf(u8, source, "M") orelse return error.TestUnexpectedResult;
+    const pos = Handler.offsetToLspPosition(source, @intCast(type_ref)) orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "A material.") != null);
+}
+
+test "hover: a const and its use show documentation" {
+    const source: [:0]const u8 =
+        \\// The limit.
+        \\const LIMIT: f32 = 4.0;
+        \\fn f() -> f32 { return LIMIT; }
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+
+    const declaration = posAt(source, "LIMIT") orelse return error.TestUnexpectedResult;
+    const decl_result = try ctx.handler.computeHover("test://file.wgsl", declaration);
+    try std.testing.expect(decl_result != null);
+    defer std.testing.allocator.free(decl_result.?.contents);
+    try expectRenderableMarkdown(decl_result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, decl_result.?.contents, "The limit.") != null);
+
+    const use = std.mem.lastIndexOf(u8, source, "LIMIT") orelse return error.TestUnexpectedResult;
+    const use_pos = Handler.offsetToLspPosition(source, @intCast(use)) orelse return error.TestUnexpectedResult;
+    const use_result = try ctx.handler.computeHover("test://file.wgsl", use_pos);
+    try std.testing.expect(use_result != null);
+    defer std.testing.allocator.free(use_result.?.contents);
+    try expectRenderableMarkdown(use_result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, use_result.?.contents, "The limit.") != null);
+}
+
+test "hover: a struct member shows documentation" {
+    const source: [:0]const u8 =
+        \\struct M {
+        \\  // Red channel.
+        \\  r: f32,
+        \\}
+        \\fn f(m: M) -> f32 { return m.r; }
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+
+    const declaration = posAt(source, "r:") orelse return error.TestUnexpectedResult;
+    const decl_result = try ctx.handler.computeHover("test://file.wgsl", declaration);
+    try std.testing.expect(decl_result != null);
+    defer std.testing.allocator.free(decl_result.?.contents);
+    try expectRenderableMarkdown(decl_result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, decl_result.?.contents, "Red channel.") != null);
+
+    const member = std.mem.lastIndexOf(u8, source, ".r") orelse return error.TestUnexpectedResult;
+    const member_pos = Handler.offsetToLspPosition(source, @intCast(member + 1)) orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", member_pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "Red channel.") != null);
+}
+
+test "hover: an undocumented declaration is unchanged" {
+    const source: [:0]const u8 = "fn plain() -> f32 { return 1.0; }";
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "plain") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expectEqualStrings("```wgsl\nfn plain() -> f32\n```", result.?.contents);
+}
+
+test "hover: documentation lines keep their shape as hard breaks" {
+    const source: [:0]const u8 =
+        \\// First line.
+        \\// Second line.
+        \\fn f() {}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "f()") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.endsWith(u8, result.?.contents, "First line.  \nSecond line."));
+}
+
+test "hover: a documentation fence is escaped" {
+    const source: [:0]const u8 =
+        \\// ```wgsl
+        \\// fn fake() {}
+        \\// ```
+        \\fn f() {}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "f()") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    // An unescaped run would open a fence in the middle of the prose; the
+    // renderability check catches that, and the escape itself is asserted.
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "\\`\\`\\`wgsl") != null);
+}
+
+test "hover: documentation above an attribute attaches at the attribute" {
+    const source: [:0]const u8 =
+        \\// Entry point.
+        \\@compute @workgroup_size(1)
+        \\fn main() {}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+    const pos = posAt(source, "main") orelse return error.TestUnexpectedResult;
+    const result = try ctx.handler.computeHover("test://file.wgsl", pos);
+    try std.testing.expect(result != null);
+    defer std.testing.allocator.free(result.?.contents);
+    try expectRenderableMarkdown(result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, result.?.contents, "Entry point.") != null);
+}
+
+test "hover: locals and parameters never show documentation" {
+    const source: [:0]const u8 =
+        \\fn f(x: f32) -> f32 {
+        \\  // Local note.
+        \\  let y = x;
+        \\  return y;
+        \\}
+    ;
+    const ctx = try setup(source);
+    defer teardown(ctx);
+
+    const local = posAt(source, "y = x") orelse return error.TestUnexpectedResult;
+    const local_result = try ctx.handler.computeHover("test://file.wgsl", local);
+    try std.testing.expect(local_result != null);
+    defer std.testing.allocator.free(local_result.?.contents);
+    try expectRenderableMarkdown(local_result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, local_result.?.contents, "Local note.") == null);
+
+    const parameter = posAt(source, "x: f32") orelse return error.TestUnexpectedResult;
+    const parameter_result = try ctx.handler.computeHover("test://file.wgsl", parameter);
+    try std.testing.expect(parameter_result != null);
+    defer std.testing.allocator.free(parameter_result.?.contents);
+    try expectRenderableMarkdown(parameter_result.?.contents);
+    try std.testing.expect(std.mem.indexOf(u8, parameter_result.?.contents, "Local note.") == null);
+}
