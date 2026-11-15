@@ -10,6 +10,10 @@
 //! declaration's own line does not attach either). Line and block comments can
 //! mix in one contiguous run, and WGSL's nested `/* */` comments are consumed
 //! whole. `//!` is a module-inner comment, never a declaration's documentation.
+//!
+//! The attachment walk recognises `\n` line endings (`\r\n` is accepted as one
+//! line ending); a file whose only line ending is a bare `\r` will not attach
+//! documentation.
 
 const std = @import("std");
 
@@ -111,6 +115,8 @@ pub fn attached(gpa: std.mem.Allocator, source: []const u8, decl_start: u32) !?[
 
 /// Strip `//` (or `///`) and one optional space from a line comment. Trailing
 /// horizontal whitespace and a CRLF carriage return are not part of the text.
+/// A bare `\r` or `\r\n` inside the text is normalised to `\n`, so the result
+/// never contains a carriage return.
 fn stripLineComment(gpa: std.mem.Allocator, line: []const u8) ![]u8 {
     var first: usize = 0;
     while (first < line.len and isHorizontalSpace(line[first])) first += 1;
@@ -119,7 +125,25 @@ fn stripLineComment(gpa: std.mem.Allocator, line: []const u8) ![]u8 {
 
     var end = line.len;
     while (end > first and isTrailingSpace(line[end - 1])) end -= 1;
-    return gpa.dupe(u8, line[first..end]);
+
+    const text = line[first..end];
+    if (std.mem.indexOfScalar(u8, text, '\r') == null) return gpa.dupe(u8, text);
+
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(gpa);
+    var index: usize = 0;
+    while (index < text.len) {
+        if (text[index] == '\r') {
+            try out.append(gpa, '\n');
+            index += 1;
+            // CRLF is one line ending.
+            if (index < text.len and text[index] == '\n') index += 1;
+        } else {
+            try out.append(gpa, text[index]);
+            index += 1;
+        }
+    }
+    return try out.toOwnedSlice(gpa);
 }
 
 /// Strip a block comment body: per line, remove leading whitespace, one `*`
