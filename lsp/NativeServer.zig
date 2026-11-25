@@ -396,7 +396,7 @@ fn teardownPngineStoreLocked(self: *NativeServer) void {
 
 /// Ask the client to watch every `.sjon` and `.wgsl` file when it advertised
 /// dynamic registration. The payload follows SJON's LSP precedent
-/// (`zig-pkg/sjon-1.7.0-*/src/lsp/main.zig:1948`); the response is ignored by
+/// (`zig-pkg/sjon-1.8.0-*/src/lsp/main.zig:1984`); the response is ignored by
 /// `onResponse`, which only tracks `workspace/configuration` ids.
 pub fn initialized(self: *NativeServer, arena: std.mem.Allocator, _: lsp.types.InitializedParams) void {
     self.lock();

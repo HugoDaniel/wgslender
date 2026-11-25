@@ -3,6 +3,24 @@
 All notable changes to wgslender are recorded here. The project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] — 2026-11-21
+
+A dependency refresh. The SJON parser is re-pinned from 1.7.0 to 1.8.0
+(commit `88bb29b9`), and no other change ships: the `sjon.parse`,
+`Ast`, `Parser`, `Lexer`, and `Binary` sources are byte-identical
+between the two tags, so pngine project documents parse exactly as
+before and every CLI, LSP, and library surface keeps its behaviour.
+1.8.0's new host surface (`preload` schema handles, `validateAgainst`,
+`HostResult.identities`) is not adopted.
+
+### Changed
+
+- **SJON pinned to 1.8.0.** The dependency now points at commit
+  `88bb29b985d6efb486fb456db81381194936d0c5` through a commit archive URL,
+  because tags are mutable and the commit is not. `.lazy = true` and
+  `plugin-exec=false` are unchanged, so `-Dlsp=false` lanes still resolve
+  neither `lsp_kit` nor SJON.
+
 ## [1.6.0] — 2026-11-15
 
 The native CLI and the native LSP learn about shader projects: a pngine
