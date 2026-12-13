@@ -427,6 +427,38 @@ test "publishDiagnostics JSON: multi-diagnostic source preserves every spec_url"
 }
 
 // =========================================================================
+// Scenario 10 — A parse error leads what the validator made of the recovery.
+// =========================================================================
+
+test "publishDiagnostics JSON: a refused parameter list is reported before what recovery made of it" {
+    // The validator runs on the module the failed parse leaves behind: the
+    // recovered `f` takes its own call as a self-edge and comes out
+    // "recursive". That diagnostic sits on the name, before the parameter,
+    // so it is first in neither a positional order nor the old one, which
+    // put every validator diagnostic ahead of the parse errors. The
+    // parser's refusal leads instead. `tests/validation_test.zig` pins the
+    // rule on the public entry points; this is the LSP's own path.
+    var cap = try captureForSource("fn f(7: f32) -> f32 { return f(1.0); }");
+    defer cap.deinit();
+
+    const items = cap.diagnostics.array.items;
+    try std.testing.expect(items.len > 1);
+    const first = getPath(items[0], "message") orelse return error.MissingMessage;
+    try std.testing.expectEqualStrings("expected ')'", first.string);
+    // On the digit: line 0, character 5, both 0-based.
+    try std.testing.expectEqual(@as(i64, 0), (getPath(items[0], "range.start.line") orelse return error.MissingRange).integer);
+    try std.testing.expectEqual(@as(i64, 5), (getPath(items[0], "range.start.character") orelse return error.MissingRange).integer);
+
+    // What recovery made of it is still published, behind the parse errors.
+    var recursive: ?usize = null;
+    for (items, 0..) |d, i| {
+        const msg = getPath(d, "message") orelse continue;
+        if (msg == .string and std.mem.eql(u8, msg.string, "function 'f' is recursive")) recursive = i;
+    }
+    try std.testing.expect(recursive != null and recursive.? > 0);
+}
+
+// =========================================================================
 // Shape test A — every relatedInformation.location.uri matches the doc URI.
 // =========================================================================
 

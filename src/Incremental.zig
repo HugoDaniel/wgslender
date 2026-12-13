@@ -250,7 +250,7 @@ pub fn parseFull(gpa: Allocator, source: []const u8) !ReparseResult {
     // is two internally source-ordered runs rather than one sorted list.
     // Split them apart and merge by position so the returned slice is
     // globally source-ordered — the order the LSP's `mergeErrorsInto`
-    // appends verbatim into diagnostics.
+    // carries verbatim into diagnostics, ahead of the validator's own.
     const grammar = try Errors.filterNonVisitErrors(arena, parser.errors.items);
     const visit = try Errors.filterVisitErrors(arena, parser.errors.items);
     const errors_slice = try Errors.mergeErrorsByPos(arena, grammar, visit);
@@ -723,7 +723,8 @@ test "Incremental.parseFull: grammar + visit errors merge in position order" {
     // two later grammar errors (the `@@` at pos 31/32). A naive path that
     // returned the parser's raw error list would surface E0102 *last*;
     // this pins the merged, position-sorted order the LSP relies on
-    // (`mergeErrorsInto` appends verbatim — it does not re-sort).
+    // (`mergeErrorsInto` copies the slice in its given order — it does not
+    // re-sort).
     var result = try Incremental.parseFull(testing.allocator, "fn f() { let x = y; let y = 1; @@ }");
     defer result.deinit();
 

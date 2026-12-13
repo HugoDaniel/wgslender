@@ -98,8 +98,11 @@ pub const Result = struct {
     /// True iff no `.error`-severity diagnostic was emitted. Warnings alone
     /// still report `valid = true` unless `Options.strict_mode` was set.
     valid: bool,
-    /// All diagnostics produced by this run, in emission (roughly source)
-    /// order. Lifetime is tied to the internal arena owned by this Result.
+    /// All diagnostics produced by this run: what the validator emitted, in
+    /// emission order, behind the parse errors when the caller merged them
+    /// (`Parser.mergeErrorsInto` puts those first, in the order the parser
+    /// reported them). Lifetime is tied to the internal arena owned by this
+    /// Result.
     diagnostics: *Diagnostic,
     _arena: ?std.heap.ArenaAllocator = null,
 

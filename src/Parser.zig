@@ -95,12 +95,23 @@ pub const ParseError = struct {
     code: []const u8 = "",
 };
 
-/// Append `errors` (parser + visit-pass diagnostics) to `into` as `error`-
-/// severity entries. Single source of truth for the conversion: matches the
-/// fast (LSP `analyzeFromParse`) and slow (`root.validateWithOptions` /
-/// `analyzeWithOptions`) paths so every entry point produces identical
-/// diagnostic sets, including the `end > pos` widening rule.
+/// Merge `errors` (parser + visit-pass diagnostics) into `into` as `error`-
+/// severity entries, ahead of the entries it already holds. Single source of
+/// truth for the conversion: matches the fast (LSP `analyzeFromParse`) and
+/// slow (`root.validateWithOptions` / `analyzeWithOptions`) paths so every
+/// entry point produces identical diagnostic sets, including the `end > pos`
+/// widening rule.
+///
+/// The parse errors lead. They are the root cause of what the validator
+/// reported: it ran on the module the recovery left behind, which can bind
+/// every later reference to one symbol — `fn hash(7: f32)` swallows the
+/// declarations after it into `hash`'s body, and the function comes out
+/// "recursive" — so a caller that prints the first error has to see the
+/// parse error, not that. The order is not positional (that diagnostic sits
+/// on the name, before the parameter): each run keeps its own order, and
+/// the two are concatenated with the parse errors first.
 pub fn mergeErrorsInto(errors: []const ParseError, into: *Diagnostic, alloc: std.mem.Allocator) void {
+    const validated = into.diagnostics.items.len;
     for (errors) |err| {
         const end = if (err.end > err.pos) err.end else err.pos + 1;
         if (err.code.len > 0) {
@@ -109,6 +120,13 @@ pub fn mergeErrorsInto(errors: []const ParseError, into: *Diagnostic, alloc: std
             into.addErrorRange(alloc, err.pos, end, err.message);
         }
     }
+    if (into.diagnostics.items.len == validated) return;
+
+    // Entries are appended, so the parse errors sit after the validator's;
+    // one rotation brings them to the front and leaves both runs intact.
+    // `validated` is counted before the loop: `Diagnostic.add` drops an entry
+    // on OOM rather than failing, and `errors.len` would then over-rotate.
+    std.mem.rotate(Diagnostic.Entry, into.diagnostics.items, validated);
 }
 
 // =========================================================================

@@ -1776,6 +1776,47 @@ test "validate: recursion — a function whose parameter list did not parse" {
     try std.testing.expect(hasDiagCode(result, "E0103"));
 }
 
+// =========================================================================
+// A parse error is reported before what the validator made of the recovery
+//
+// The validator runs on the module a failed parse leaves behind, and
+// `Parser.mergeErrorsInto` used to append the parse errors after everything
+// it had reported. For the text above that put `function 'hash' is recursive`
+// first, because the recovered `hash` swallowed every declaration after
+// it: an author with a typo in a parameter name was told the function is
+// recursive, and a caller that prints the first error printed that. The parse
+// error is the root cause of what the recovery produced, so it leads. The
+// rule is not positional — that diagnostic sits on the name, five bytes
+// before the parameter — and it holds on every entry point because all of
+// them merge through the one function.
+// =========================================================================
+
+/// The first diagnostic is the parser's refusal of the parameter: `expected ')'`
+/// on the digit itself.
+fn expectRefusedParameterFirst(diags: []const wgslender.Diagnostic.Entry) !void {
+    const digit: u32 = @intCast(std.mem.indexOf(u8, refused_parameter_list, "7: f32").?);
+    try std.testing.expect(diags.len > 1);
+    try std.testing.expectEqualStrings("expected ')'", diags[0].message);
+    try std.testing.expectEqual(digit, diags[0].range.start.offset);
+    try std.testing.expectEqual(digit + 1, diags[0].range.end.offset);
+}
+
+test "validate: a refused parameter list is reported before what recovery made of it" {
+    var result = try wgslender.validateWithOptions(std.testing.allocator, refused_parameter_list, .{});
+    defer result.deinit();
+
+    try std.testing.expect(!result.valid);
+    try expectRefusedParameterFirst(result.diagnostics.items());
+}
+
+test "analyze: a refused parameter list is reported before what recovery made of it" {
+    var result = try wgslender.analyzeWithOptions(std.testing.allocator, refused_parameter_list, .{});
+    defer result.deinit();
+
+    try std.testing.expect(!result.valid);
+    try expectRefusedParameterFirst(result.diagnostics.items());
+}
+
 // --- errors/control_flow/ (6 files) ---
 
 test "validation: errors/control_flow/discard_outside_fragment" {
