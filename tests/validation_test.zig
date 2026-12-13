@@ -1691,6 +1691,91 @@ test "validation: errors/symbols/recursive_fn_indirect" {
     try runValidationTest(arena.allocator(), validation_data.@"errors/symbols/recursive_fn_indirect");
 }
 
+// =========================================================================
+// The recursion walk's bound follows the call graph (E0103)
+//
+// `checkRecursiveFunctions` keys one call-graph entry per *reference*, so a
+// function may carry any number of edges to one callee, and the walk takes
+// one step per edge and one per frame it pushes. It was bounded by
+// `num_syms * (num_syms + 1)`, a number derived from the symbol table that
+// says nothing about either: `fn f(x: u32)` has two symbols, a bound of six,
+// and needs seven steps for six self-calls. A debug or ReleaseSafe build
+// aborted on the seventh with no diagnostic. Nothing about that needs
+// recursion — a valid two-function module whose second function calls the
+// first five times needs seven as well — and after a parse error the same
+// shape arises with one symbol, because recovery binds every later
+// reference to it. A ReleaseFast build left the `unreachable` undefined; on
+// every input tried it still answered, with nothing guaranteeing that.
+// =========================================================================
+
+test "validate: recursion — six self-calls are reported, not an abort" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const result = try runValidation(arena.allocator(),
+        \\fn f(x: u32) -> u32 {
+        \\  return f(x)+f(x)+f(x)+f(x)+f(x)+f(x);
+        \\}
+    );
+    try std.testing.expect(!result.valid);
+    try std.testing.expect(hasDiagCode(result, "E0103"));
+}
+
+test "validate: recursion — a mutual cycle behind forty calls to its helper" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var src: std.ArrayList(u8) = .empty;
+    try src.appendSlice(a, "fn a(x: u32) -> u32 { return ");
+    for (0..40) |i| {
+        if (i != 0) try src.append(a, '+');
+        try src.appendSlice(a, "b(x)");
+    }
+    try src.appendSlice(a, "; }\nfn b(x: u32) -> u32 { return a(x); }\n");
+
+    const result = try runValidation(a, src.items);
+    try std.testing.expect(!result.valid);
+    try std.testing.expect(hasDiagCode(result, "E0103"));
+}
+
+test "validate: recursion — five calls to one helper are valid, not an abort" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    // Not recursive: the walk spends a step per reference, so ordinary code
+    // outgrew the bound too. Two symbols, a bound of six, seven steps.
+    const result = try runValidation(arena.allocator(),
+        \\fn g() -> f32 { return 1.0; }
+        \\fn f() -> f32 { return g()+g()+g()+g()+g(); }
+    );
+    try std.testing.expect(result.valid);
+}
+
+/// The mutant that found this, byte for byte: `examples/wgsl_hygiene.sjon`
+/// with one parameter renamed to a digit, as PNGine assembles it. Hygiene
+/// declines a part with a syntax error, so both `hash` declarations keep
+/// their name, and the parser refuses the first parameter list. Its recovery
+/// leaves one function symbol that every later reference binds to: two
+/// self-edges, a bound of two, three steps.
+const refused_parameter_list: [:0]const u8 =
+    "\n" ++
+    "fn hash(7: f32) -> f32 { return x * 2.0; }\n" ++
+    "fn aShade(x: f32) -> f32 { return hash(x); }\n" ++
+    "\n" ++
+    "fn hash(x: f32) -> f32 { return x + 1.0; }\n" ++
+    "fn bShade(x: f32) -> f32 { return hash(x); }\n" ++
+    "\n" ++
+    "@fragment fn fs() -> @location(0) vec4f {\n" ++
+    "  return vec4f(aShade(1.0) + bShade(1.0));\n" ++
+    "}\n";
+
+test "validate: recursion — a function whose parameter list did not parse" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const result = try runValidation(arena.allocator(), refused_parameter_list);
+    try std.testing.expect(!result.valid);
+    try std.testing.expect(hasDiagCode(result, "E0103"));
+}
+
 // --- errors/control_flow/ (6 files) ---
 
 test "validation: errors/control_flow/discard_outside_fragment" {

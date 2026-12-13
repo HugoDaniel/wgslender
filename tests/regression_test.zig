@@ -2245,3 +2245,38 @@ test "ScopeLocalRename: locals in body must not shadow struct types" {
     });
     try std.testing.expectEqual(@as(usize, 0), reparse.errors.len);
 }
+
+// =========================================================================
+// shorten_floats runs the analyzer, and with it the recursion walk
+//
+// `shorten_floats` needs to know which unsuffixed literals the shader
+// compiler converts straight to f32, so with `minify_syntax` on the pipeline
+// runs `Validator.analyze` over the module. The walk's bound used to be
+// derived from the symbol count while its cost follows references, so this
+// shader — valid, and not recursive — aborted a debug or ReleaseSafe build
+// with `reached unreachable code` before anything was printed
+// (`tests/validation_test.zig`, "the recursion walk's bound").
+// =========================================================================
+
+test "shorten_floats: a valid function with five calls to one helper minifies" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const result = try wgslender.minifyWithOptions(alloc,
+        \\fn g() -> f32 { return 1.0; }
+        \\fn f() -> f32 { return g()+g()+g()+g()+g(); }
+    , .{
+        .minify_whitespace = true,
+        .minify_identifiers = true,
+        .minify_syntax = true,
+        .shorten_floats = true,
+    });
+
+    try std.testing.expectEqual(@as(usize, 0), result.errors.len);
+    // The analyzer ran: the literal is shortened, and the five calls stay.
+    try std.testing.expectEqualStrings(
+        "fn a()->f32{return 1.;}fn b()->f32{return a()+a()+a()+a()+a();}",
+        result.code,
+    );
+}

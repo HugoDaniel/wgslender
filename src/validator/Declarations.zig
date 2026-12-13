@@ -501,34 +501,44 @@ pub fn checkRecursiveFunctions(v: *Validator) Allocator.Error!void {
         }
     }
 
+    // The walk takes one step per edge and one per frame it pushes, so its
+    // bound follows from the graph's size. A symbol count says nothing about
+    // either: one function may reference another, or itself, any number of
+    // times, and after a parse error every reference can bind to one symbol.
+    var edges: usize = 0;
+    var count_it = call_graph.iterator();
+    while (count_it.next()) |entry| edges += entry.value_ptr.items.len;
+
     // DFS cycle detection with 3-color marking (0=white, 1=gray, 2=black)
     var color: std.AutoHashMapUnmanaged(u32, u2) = .{};
     var iter = call_graph.iterator();
     while (iter.next()) |entry| {
         const fn_idx = entry.key_ptr.*;
         if ((color.get(fn_idx) orelse 0) == 0) {
-            try dfsFunctionCycle(v, &call_graph, &color, fn_idx);
+            try dfsFunctionCycle(v, &call_graph, &color, fn_idx, edges);
         }
     }
 }
 
 /// Iterative DFS cycle detection using an explicit stack.
-pub fn dfsFunctionCycle(v: *Validator, call_graph: *const std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)), color: *std.AutoHashMapUnmanaged(u32, u2), start: u32) Allocator.Error!void {
+pub fn dfsFunctionCycle(v: *Validator, call_graph: *const std.AutoHashMapUnmanaged(u32, std.ArrayList(u32)), color: *std.AutoHashMapUnmanaged(u32, u2), start: u32, edges: usize) Allocator.Error!void {
     const Frame = struct { fn_idx: u32, callee_idx: u32 };
     var stack: std.ArrayList(Frame) = .empty;
     defer stack.deinit(v.arena);
 
     const num_syms: usize = v.module.symbols.items.len;
     // Pre: `start` must be a real symbol index. The call-graph is keyed on
-    // symbol indices produced by `collectCallGraph`; a stale index slipping
-    // past the build phase would lead to a nonsense DFS and a later
+    // symbol indices produced by `checkRecursiveFunctions`; a stale index
+    // slipping past the build phase would lead to a nonsense DFS and a later
     // spurious `recursive_function` diagnostic.
     std.debug.assert(start < num_syms);
 
     try color.put(v.arena, start, 1); // gray
     try stack.append(v.arena, .{ .fn_idx = start, .callee_idx = 0 });
 
-    for (0..num_syms * (num_syms + 1)) |_| {
+    // Each step consumes one callee (at most `edges` in all) or pops one
+    // frame (at most one per symbol pushed), so this bound is never short.
+    for (0..edges + num_syms + 1) |_| {
         const frame = &(stack.items[stack.items.len - 1 ..][0]);
         const callees = call_graph.get(frame.fn_idx) orelse {
             // No callees — mark black and pop
