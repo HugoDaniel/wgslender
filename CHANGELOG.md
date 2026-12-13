@@ -3,6 +3,56 @@
 All notable changes to wgslender are recorded here. The project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **The validator's recursion walk no longer aborts the compiler on ordinary
+  code.** `checkRecursiveFunctions` keys one call-graph entry per
+  *reference*, so a function may carry any number of edges to one callee,
+  and its walk takes one step per edge it consumes and one per frame it
+  pops. The walk was bounded by `num_syms * (num_syms + 1)` and ended in
+  `unreachable` — a bound taken from the symbol table that says nothing
+  about either count. Two symbols give a bound of six, so seven steps were
+  enough. A debug or ReleaseSafe build (`zig build`, every test root, the
+  CLI built from source) aborted with `panic: reached unreachable code` in
+  `dfsFunctionCycle`, exit 134, and printed no diagnostic: for
+  `fn f(x: u32) -> u32 { return f(x)+f(x)+f(x)+f(x)+f(x)+f(x); }` (one to
+  five calls answered `function 'f' is recursive`), for a mutual recursion
+  whose closing call sits behind enough other calls, for the module a
+  failed parse leaves behind when a parameter is named with a digit, and
+  for `fn g() -> f32 { return 1.0; } fn f() -> f32 { return
+  g()+g()+g()+g()+g(); }`, which is valid and not recursive. The last one
+  reached minify as well: with `shorten_floats` and `minify_syntax` both on
+  the pipeline runs the analyzer, so `--shorten-floats` died on that shader
+  before printing anything. A ReleaseFast build left the `unreachable`
+  undefined and did not abort; on every input tried it finished the walk.
+  The bound is now the graph's own size, its edge count plus one frame per
+  symbol, which the walk never exhausts in any build mode. **Behaviour
+  changes** for exactly the inputs that aborted: they now return a result,
+  `E0103` where there is a cycle and `valid` where there is none. Tested in
+  `tests/validation_test.zig` and `tests/regression_test.zig`.
+
+- **A parse error is reported before what the validator made of the
+  recovery.** The validator runs on the module a failed parse leaves
+  behind, and the parse errors were appended after its diagnostics. For a
+  parameter named with a digit the recovered function swallows every
+  declaration after it and comes out "recursive", so `function 'hash' is
+  recursive` was the first diagnostic, ahead of `expected ')'` on the
+  parameter: an author with a typo in a parameter name was told the
+  function is recursive, and a caller that prints the first error printed
+  that. `Parser.mergeErrorsInto`, the one merge behind every entry point
+  (the CLI, the native and WASM LSP, `validate`, `analyze`, the pngine
+  analysis), now puts the parse errors first. **Diagnostic order changes**
+  for any source with both a parse error and a validator diagnostic: the
+  parse errors lead, in the order the parser reported them, and the
+  validator's follow in emission order. The order is deliberately not
+  positional — that "recursive" diagnostic sits on the function's name,
+  five bytes before the parameter — so a validator diagnostic that precedes
+  a parse error in the file now follows it. The set of diagnostics is
+  unchanged. Tested in `tests/validation_test.zig` and
+  `tests/lsp_publish_diagnostics_test.zig`.
+
 ## [1.6.1] — 2026-11-21
 
 A dependency refresh. The SJON parser is re-pinned from 1.7.0 to 1.8.0
