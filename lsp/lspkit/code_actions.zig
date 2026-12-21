@@ -31,7 +31,10 @@ pub fn fromLspKitClientDiagnostics(
         out[i] = .{
             .range = primitives.fromLspKitRange(d.range),
             .severity = primitives.fromLspKitSeverity(d.severity),
-            .message = d.message,
+            .message = switch (d.message) {
+                .string => |s| s,
+                .markup_content => |mc| mc.value,
+            },
             .code = if (d.code) |c| switch (c) {
                 .string => |s| s,
                 .number => "",
@@ -61,7 +64,7 @@ pub fn toLspKitCodeActions(
             .severity = primitives.toLspKitSeverity(action.diagnostic.severity),
             .code = if (action.diagnostic.code.len > 0) .{ .string = action.diagnostic.code } else null,
             .source = "wgslender",
-            .message = action.diagnostic.message,
+            .message = .{ .string = action.diagnostic.message },
             .data = diag_codec.quickFixHintToLspKitBorrowed(arena, action.diagnostic.data),
         };
         out[i] = .{
@@ -119,7 +122,7 @@ test "toLspKitCodeActions: title, kind, embedded diagnostic, edit.changes" {
     try testing.expectEqual(true, ca.isPreferred.?);
     const diags = ca.diagnostics.?;
     try testing.expectEqual(@as(usize, 1), diags.len);
-    try testing.expectEqualStrings("bad", diags[0].message);
+    try testing.expectEqualStrings("bad", diags[0].message.string);
     try testing.expect(diags[0].data != null);
     const changes = ca.edit.?.changes.?.map;
     try testing.expectEqual(@as(usize, 1), changes.count());
@@ -137,7 +140,7 @@ test "fromLspKitClientDiagnostics: maps fields and decodes data payload" {
         .severity = .Warning,
         .code = .{ .string = "W0001" },
         .source = "wgslender",
-        .message = "m",
+        .message = .{ .string = "m" },
         .data = data,
     }};
     const out = try fromLspKitClientDiagnostics(aa, &in);

@@ -2103,7 +2103,7 @@ test "exprCanBeRemovedIfUnused: pure call with pure args" {
     call.args = .empty;
     // Manually build args list using a fixed buffer
     var arg_buf = [_]Expr{.{ .literal = &arg }};
-    call.args = .{ .items = &arg_buf, .capacity = 1 };
+    call.args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} };
     try std.testing.expect(exprCanBeRemovedIfUnused(.{ .call = &call }, &.{}));
 }
 
@@ -2313,7 +2313,7 @@ test "markExprPurity: call to pure function with pure args" {
     var func_id = IdentExpr{ .name = "sin" };
     var arg = LiteralExpr{ .kind = .float_literal, .value = "1.0", .flags = .{ .can_be_removed_if_unused = true } };
     var arg_buf = [_]Expr{.{ .literal = &arg }};
-    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 } };
+    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} } };
     markExprPurity(.{ .call = &call }, &.{});
     try std.testing.expect(call.flags.from_pure_function);
     try std.testing.expect(call.flags.can_be_removed_if_unused);
@@ -2324,7 +2324,7 @@ test "markExprPurity: call to pure function with impure arg" {
     var impure_func = IdentExpr{ .name = "impureFunc" };
     var impure_call = CallExpr{ .func = .{ .ident = &impure_func }, .args = .empty };
     var arg_buf = [_]Expr{.{ .call = &impure_call }};
-    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 } };
+    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} } };
     markExprPurity(.{ .call = &call }, &.{});
     try std.testing.expect(call.flags.from_pure_function);
     try std.testing.expect(!call.flags.can_be_removed_if_unused);

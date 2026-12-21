@@ -770,7 +770,7 @@ test "collectExprRefs: call expr" {
     var arg1 = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
     var arg2 = Ast.IdentExpr{ .name = "b", .ref = @enumFromInt(2) };
     var args_buf = [_]Ast.Expr{ .{ .ident = &arg1 }, .{ .ident = &arg2 } };
-    var call = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 2 } };
+    var call = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 2 , .pointer_stability = .{} } };
     try collectExprRefs(std.testing.allocator, .{ .call = &call }, &refs);
 
     try std.testing.expectEqual(@as(usize, 3), refs.items.len);
@@ -925,7 +925,7 @@ test "collectStmtRefs: call stmt" {
     var func_id = Ast.IdentExpr{ .name = "f", .ref = @enumFromInt(0) };
     var arg = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
     var args_buf = [_]Ast.Expr{.{ .ident = &arg }};
-    var call_expr = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 1 } };
+    var call_expr = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 1 , .pointer_stability = .{} } };
     var call_stmt = Ast.CallStmt{ .call = &call_expr };
     try collectStmtRefs(std.testing.allocator, .{ .call = &call_stmt }, &refs);
 
@@ -971,7 +971,7 @@ test "collectStmtRefs: compound stmt" {
     var value = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
     var ret = Ast.ReturnStmt{ .value = .{ .ident = &value } };
     var stmts_buf = [_]Ast.Stmt{.{ .@"return" = &ret }};
-    var compound = Ast.CompoundStmt{ .stmts = .{ .items = &stmts_buf, .capacity = 1 } };
+    var compound = Ast.CompoundStmt{ .stmts = .{ .items = &stmts_buf, .capacity = 1 , .pointer_stability = .{} } };
     try collectStmtRefs(std.testing.allocator, .{ .compound = &compound }, &refs);
 
     try std.testing.expectEqual(@as(usize, 1), refs.items.len);
@@ -985,11 +985,11 @@ test "collectStmtRefs: if stmt with else" {
     var body_val = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
     var else_val = Ast.IdentExpr{ .name = "b", .ref = @enumFromInt(2) };
     var else_ret = Ast.ReturnStmt{ .value = .{ .ident = &else_val } };
     var else_stmts = [_]Ast.Stmt{.{ .@"return" = &else_ret }};
-    var else_body = Ast.CompoundStmt{ .stmts = .{ .items = &else_stmts, .capacity = 1 } };
+    var else_body = Ast.CompoundStmt{ .stmts = .{ .items = &else_stmts, .capacity = 1 , .pointer_stability = .{} } };
     var if_stmt = Ast.IfStmt{
         .condition = .{ .ident = &cond },
         .body = &body,
@@ -1008,7 +1008,7 @@ test "collectStmtRefs: while stmt" {
     var body_val = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
     var while_stmt = Ast.WhileStmt{ .condition = .{ .ident = &cond }, .body = &body };
     try collectStmtRefs(std.testing.allocator, .{ .@"while" = &while_stmt }, &refs);
 
@@ -1022,13 +1022,13 @@ test "collectStmtRefs: loop stmt with continuing" {
     var body_val = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(0) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
 
     var cont_func = Ast.IdentExpr{ .name = "update", .ref = @enumFromInt(1) };
     var cont_call = Ast.CallExpr{ .func = .{ .ident = &cont_func }, .args = .empty };
     var cont_call_stmt = Ast.CallStmt{ .call = &cont_call };
     var cont_stmts = [_]Ast.Stmt{.{ .call = &cont_call_stmt }};
-    var continuing = Ast.CompoundStmt{ .stmts = .{ .items = &cont_stmts, .capacity = 1 } };
+    var continuing = Ast.CompoundStmt{ .stmts = .{ .items = &cont_stmts, .capacity = 1 , .pointer_stability = .{} } };
 
     var loop_stmt = Ast.LoopStmt{ .body = &body, .continuing = &continuing };
     try collectStmtRefs(std.testing.allocator, .{ .loop = &loop_stmt }, &refs);
@@ -1045,15 +1045,15 @@ test "collectStmtRefs: switch stmt" {
     var case_val = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(2) };
     var case_ret = Ast.ReturnStmt{ .value = .{ .ident = &case_val } };
     var case_stmts = [_]Ast.Stmt{.{ .@"return" = &case_ret }};
-    var case_body = Ast.CompoundStmt{ .stmts = .{ .items = &case_stmts, .capacity = 1 } };
+    var case_body = Ast.CompoundStmt{ .stmts = .{ .items = &case_stmts, .capacity = 1 , .pointer_stability = .{} } };
     var selectors_buf = [_]Ast.Expr{.{ .ident = &sel }};
     var cases_buf = [_]Ast.SwitchCase{.{
-        .selectors = .{ .items = &selectors_buf, .capacity = 1 },
+        .selectors = .{ .items = &selectors_buf, .capacity = 1 , .pointer_stability = .{} },
         .body = &case_body,
     }};
     var switch_stmt = Ast.SwitchStmt{
         .expr = .{ .ident = &expr },
-        .cases = .{ .items = &cases_buf, .capacity = 1 },
+        .cases = .{ .items = &cases_buf, .capacity = 1 , .pointer_stability = .{} },
     };
     try collectStmtRefs(std.testing.allocator, .{ .@"switch" = &switch_stmt }, &refs);
 
@@ -1075,7 +1075,7 @@ test "collectStmtRefs: for stmt" {
 
     var brk = Ast.BreakStmt{};
     var body_stmts = [_]Ast.Stmt{.{ .@"break" = &brk }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
 
     var for_stmt = Ast.ForStmt{
         .init_stmt = .{ .assign = &init_stmt },

@@ -1790,7 +1790,7 @@ test "lexer: every reserved word produces reserved_ident" {
     defer arena.deinit();
     var buf: [64]u8 = undefined;
     for (reserved_words.keys()) |word| {
-        const input = try std.fmt.bufPrintZ(&buf, "{s}", .{word});
+        const input = try std.mem.printSentinel(&buf, "{s}", .{word}, 0);
         _ = arena.reset(.retain_capacity);
         const tokens = try tokenize(arena.allocator(), input);
         const tags = tokens.items(.tag);

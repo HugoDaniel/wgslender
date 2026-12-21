@@ -151,10 +151,10 @@ test "dedup: mixed error types across phases" {
 
 test "dedup: corpus sweep over all errors/* validation fixtures" {
     @setEvalBranchQuota(100_000);
-    inline for (@typeInfo(validation_data).@"struct".decls) |decl| {
-        comptime if (!std.mem.startsWith(u8, decl.name, "errors/")) continue;
-        const source = @field(validation_data, decl.name);
+    inline for (@typeInfo(validation_data).@"struct".decl_names) |decl_name| {
+        comptime if (!std.mem.startsWith(u8, decl_name, "errors/")) continue;
+        const source = @field(validation_data, decl_name);
         const sentinel_source: [:0]const u8 = source ++ [_:0]u8{};
-        try expectNoDuplicates(decl.name, sentinel_source);
+        try expectNoDuplicates(decl_name, sentinel_source);
     }
 }

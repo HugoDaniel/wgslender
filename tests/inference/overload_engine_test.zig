@@ -419,10 +419,10 @@ test "atomicAdd(u32 atomic, i32 value) — rejected: mismatched scalars" {
 test "atomicSub / atomicMax / atomicMin / atomicAnd / atomicOr / atomicXor / atomicExchange all carry through T" {
     inline for (.{ "atomicSub", "atomicMax", "atomicMin", "atomicAnd", "atomicOr", "atomicXor", "atomicExchange" }) |name| {
         var src_buf: [256]u8 = undefined;
-        const src = try std.fmt.bufPrintZ(&src_buf,
+        const src = try std.mem.printSentinel(&src_buf,
             \\@group(0) @binding(0) var<storage, read_write> s: atomic<i32>;
             \\fn f() {{ let x = {s}(&s, 1i); }}
-        , .{name});
+        , .{name}, 0);
         var r = try analyze(src);
         defer r.deinit();
         try expectLetString(&r, "x", "i32");
