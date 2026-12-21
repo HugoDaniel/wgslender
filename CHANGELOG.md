@@ -5,6 +5,41 @@ All notable changes to wgslender are recorded here. The project follows
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-21
+
+The Zig 0.17.1 line. Building from source now requires Zig 0.17.1
+(`zigup 0.17.1`); the tree carries no 0.16 spellings and no deprecated
+0.17 aliases. The full suite passes with the same counts as on 0.16.0
+(387/387 steps, 5121/5121 tests), every build lane is green, and a
+warm-cache `zig build test` provably executes its tests rather than
+reusing an earlier run.
+
+### Changed
+
+- **Zig 0.16.0 → 0.17.1.** The whole codebase moves to the 0.17 APIs:
+  `@fromBackingInt`/`@backingInt`, `Allocator.print`/`printSentinel`,
+  `SafeAllocator`, `dupeSentinel`, `resolveAlloc`,
+  `std.bit_set.Dynamic`, `std.lang.Optimize`, parallel-slice
+  `@typeInfo` reflection, and the 0.17 build system
+  (`addPassthruArgs`, `b.root`, `dependencyLazy`, `addFileArg2`,
+  `addOptionPathUntracked`). `build.zig.zon` declares
+  `minimum_zig_version = "0.17.1"` and `build.zig` asserts it at
+  compile time. Test runs, the three source-tree generators and the
+  CLI run step set `has_side_effects`, because 0.17 reuses an earlier
+  run when nothing changed and `zig build test` could otherwise
+  succeed without executing anything.
+- **sjon is re-pinned from 1.8.0 to 1.9.0** (commit `c76fd388`), the
+  Zig 0.17.1 line release. Zig 0.17 configures every declared
+  dependency's `build.zig` — even lazy ones, even under `-Dlsp=false`
+  — so the pin is load-bearing: no lane configures against a 0.16
+  sjon.
+- **lsp-kit is re-pinned from `ec325a3` (0.16 line) to upstream main
+  `ec93c34e`**, which tracks 0.17 and LSP Specification 3.18. The
+  bridge adapts: `Diagnostic.message` is now `string | MarkupContent`;
+  wgslender publishes plain strings (wire-identical to before) and
+  flattens incoming markup to its value. The exhaustive test tier
+  submodule moves with the migration.
+
 ### Fixed
 
 - **The validator's recursion walk no longer aborts the compiler on ordinary
