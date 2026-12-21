@@ -284,7 +284,7 @@ test "composed minification lists every author file and maps into them" {
     defer decoded.deinit();
     try testing.expect(decoded.items.len > 0);
 
-    var seen = [_]bool{false} ** 3;
+    var seen: [3]bool = @splat(false);
     for (decoded.items) |mapping| {
         try testing.expect(mapping.src_index < 3);
         seen[mapping.src_index] = true;

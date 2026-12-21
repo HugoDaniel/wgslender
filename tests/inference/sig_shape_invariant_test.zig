@@ -160,7 +160,7 @@ fn checkSig(
     }
 
     // I2 + I4 via slot-kind inference.
-    var kinds: SlotKinds = .{.unused} ** Overload.max_tparams;
+    var kinds: SlotKinds = @splat(.unused);
     for (sig.params) |p| try walkPattern(ctx, name, p, &kinds);
     try walkResult(ctx, name, sig.result, &kinds);
 

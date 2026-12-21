@@ -161,7 +161,7 @@ test "T6-1 virtual URI round-trips path, part index and hash with percent-encodi
 
     // The byte shape is pinned independently of the hash value so the
     // TypeScript codec's test can assert the same string.
-    const zero_hash = [_]u8{0} ** 32;
+    const zero_hash: [32]u8 = @splat(0);
     const pinned = try VirtualUri.encode(testing.allocator, program_path, 7, zero_hash);
     defer testing.allocator.free(pinned);
     try testing.expectEqualStrings(

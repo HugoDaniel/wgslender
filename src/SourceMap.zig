@@ -31,7 +31,7 @@ const base64_alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012
 
 /// Lookup table for decoding base64 characters. 0xff means invalid.
 const base64_values: [128]u8 = blk: {
-    var table: [128]u8 = .{0xff} ** 128;
+    var table: [128]u8 = @splat(0xff);
     for (base64_alphabet, 0..) |c, i| {
         table[c] = @intCast(i);
     }

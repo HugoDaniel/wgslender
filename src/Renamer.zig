@@ -358,7 +358,7 @@ pub fn numberToMinifiedName(buf: []u8, n_in: u32) []const u8 {
 // =========================================================================
 
 pub const CharFreq = struct {
-    counts: [64]i32 = [_]i32{0} ** 64,
+    counts: [64]i32 = @splat(0),
 
     /// Accumulates character frequencies from text.
     /// a-z → 0-25, A-Z → 26-51, 0-9 → 52-61, _ → 62

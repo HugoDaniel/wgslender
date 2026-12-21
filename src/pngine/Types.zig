@@ -156,7 +156,7 @@ pub const Program = struct {
     document_path: []const u8,
     /// SHA-256 of the document text that produced this graph. The store
     /// compares content, never mtime.
-    document_hash: [32]u8 = [_]u8{0} ** 32,
+    document_hash: [32]u8 = @splat(0),
     /// True when a later refresh failed to parse the document and this
     /// graph is the last known good snapshot (D28). Never true after the
     /// document is deleted (D29).

@@ -1141,7 +1141,7 @@ pub fn checkBuiltinCall(v: *Validator, e: *Ast.CallExpr, callee_name: []const u8
     }
 
     // Collect argument types (single pass — no double evaluation)
-    var arg_types: [8]?Types.Type = .{null} ** 8;
+    var arg_types: [8]?Types.Type = @splat(null);
     var args_stage: ExprStage = .const_expr;
     const max_check = @min(e.args.items.len, 8);
     for (0..max_check) |i| {

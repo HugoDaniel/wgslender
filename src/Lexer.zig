@@ -252,7 +252,7 @@ pub const Tag = enum(u8) {
 // loop. 128 entries (ASCII range only); the `c < 128` guard in isIdentStart/
 // isIdentContinue rejects non-ASCII bytes before indexing.
 const ident_start_table: [128]bool = blk: {
-    var table = [_]bool{false} ** 128;
+    var table: [128]bool = @splat(false);
     for ('a'..('z' + 1)) |c| {
         table[c] = true;
     }
