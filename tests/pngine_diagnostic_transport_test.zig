@@ -222,7 +222,13 @@ fn hasCode(items: []const lsp.types.Diagnostic, code: []const u8) bool {
 
 fn anyMessageContains(items: []const lsp.types.Diagnostic, needle: []const u8) bool {
     for (items) |item| {
-        if (std.mem.indexOf(u8, item.message, needle) != null) return true;
+        // LSP 3.18: Diagnostic.message is string | MarkupContent; the
+        // transport only ever publishes plain strings.
+        const text = switch (item.message) {
+            .string => |s| s,
+            .markup_content => |mc| mc.value,
+        };
+        if (std.mem.indexOf(u8, text, needle) != null) return true;
     }
     return false;
 }
