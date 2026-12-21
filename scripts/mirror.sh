@@ -8,7 +8,7 @@
 # from src/*.zig using zig-test-stripper, then force-pushes to the remote.
 #
 # Requirements:
-#   - zig (0.16.x+)
+#   - zig (0.17.x+)
 #   - zig-test-stripper source at ../zig-test-stripper (sibling directory)
 #     or ZIG_TEST_STRIPPER_DIR env var pointing to its location
 
