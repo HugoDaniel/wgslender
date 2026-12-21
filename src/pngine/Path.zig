@@ -38,7 +38,7 @@ pub const Flavor = enum { posix, windows };
 /// The host's native rules. `windows` only when the build target is Windows;
 /// every other target keeps POSIX's case-sensitive, `/`-separated identity.
 pub fn nativeFlavor() Flavor {
-    return if (builtin.os.tag == .windows) .windows else .posix;
+    return if (builtin.target.os.tag == .windows) .windows else .posix;
 }
 
 /// Convert a `file://` URI to a filesystem path, percent-decoded.
@@ -281,7 +281,7 @@ pub fn canonicalExisting(allocator: Allocator, io: std.Io, path: []const u8) !?[
     // on OpenBSD (it returns `error.OperationUnsupported`), the gate host.
     // On Windows it is the native implementation; elsewhere resolve the
     // components here with `statFile(follow_symlinks = false)` + `readLink`.
-    if (builtin.os.tag == .windows) {
+    if (builtin.target.os.tag == .windows) {
         var buffer: [std.Io.Dir.max_path_bytes]u8 = undefined;
         const length = std.Io.Dir.cwd().realPathFile(io, path, &buffer) catch |err| switch (err) {
             error.FileNotFound, error.NotDir => return null,
