@@ -159,6 +159,9 @@ pub fn build(b: *std.Build) void {
 
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
+    // The CLI is a side-effecting step: it writes files and reads stdin,
+    // neither of which the run cache can see (mapping row B14).
+    run_cmd.has_side_effects = true;
     if (b.args) |args| {
         run_cmd.addArgs(args);
     }
@@ -882,6 +885,8 @@ pub fn build(b: *std.Build) void {
     });
     const run_gen_xid = b.addRunArtifact(gen_xid_exe);
     run_gen_xid.setCwd(b.path("."));
+    // Writes into the source tree; must re-run on every invocation (B14).
+    run_gen_xid.has_side_effects = true;
     if (b.args) |gen_args| run_gen_xid.addArgs(gen_args);
     const gen_xid_step = b.step("gen-xid", "Regenerate src/unicode_xid_data.zig from the pinned UCD");
     gen_xid_step.dependOn(&run_gen_xid.step);
@@ -901,6 +906,8 @@ pub fn build(b: *std.Build) void {
     const gen_npm_exe = b.addExecutable(.{ .name = "gen-npm", .root_module = gen_npm_mod });
     const run_gen_npm = b.addRunArtifact(gen_npm_exe);
     run_gen_npm.setCwd(b.path("."));
+    // Writes both files in place; always re-runs (B14).
+    run_gen_npm.has_side_effects = true;
     const gen_npm_step = b.step("gen-npm", "Regenerate packages/js-npm/configs.{js,d.ts} from the Zig config tables");
     gen_npm_step.dependOn(&run_gen_npm.step);
     // The generator's pure emit logic runs corpus-free in the suite.
@@ -921,6 +928,8 @@ pub fn build(b: *std.Build) void {
     const gen_version_exe = b.addExecutable(.{ .name = "gen-version", .root_module = gen_version_mod });
     const run_gen_version = b.addRunArtifact(gen_version_exe);
     run_gen_version.setCwd(b.path("."));
+    // Rewrites manifest fields in place; always re-runs (B14).
+    run_gen_version.has_side_effects = true;
     const gen_version_step = b.step("gen-version", "Stamp src/root.zig's version into every package manifest");
     gen_version_step.dependOn(&run_gen_version.step);
     // Drift gate: every manifest must already carry the canonical version.
@@ -1187,6 +1196,8 @@ pub fn build(b: *std.Build) void {
                     }),
                 });
                 const run_corpus = b.addRunArtifact(corpus_test);
+                // Test runs must execute even on a warm cache (B14).
+                run_corpus.has_side_effects = true;
                 corpus_step.dependOn(&run_corpus.step);
             } else {
                 const skip = b.addSystemCommand(&.{
@@ -1561,6 +1572,11 @@ fn addTestStep(
         }),
     });
     const run = b.addRunArtifact(t);
+    // Zig 0.17 reuses an earlier test run when nothing changed (mapping
+    // row B14); a `zig build test` that must always execute its tests —
+    // release.sh, CI, watch loops — needs this flag. Portable: 0.16
+    // executes test runs unconditionally and ignores the extra work.
+    run.has_side_effects = true;
     test_step.dependOn(&run.step);
     return &run.step;
 }
