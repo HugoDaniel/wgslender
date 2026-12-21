@@ -2,7 +2,7 @@
     .name = .wgslender,
     .version = "1.6.1",
     .fingerprint = 0x69278284534a33a0,
-    .minimum_zig_version = "0.16.0",
+    .minimum_zig_version = "0.17.1",
     .paths = .{
         "build.zig",
         "build.zig.zon",
@@ -18,8 +18,8 @@
         // consuming a release. Pinned to the exact upstream commit that the
         // submodule tracked, so this is a packaging change only.
         .lsp_kit = .{
-            .url = "https://github.com/zigtools/lsp-kit/archive/ec325a3c33d1da7708cf513355208f74d9560580.tar.gz",
-            .hash = "lsp_kit-0.1.0-bi_PL_kyDACVTEhLaMq2-PJx0MocqRyjXDAN0ybMUyQQ",
+            .url = "https://github.com/zigtools/lsp-kit/archive/ec93c34e2d4a4abcfea52d95ee795940d92936c2.tar.gz",
+            .hash = "lsp_kit-0.1.0-bi_PL-Q3DACOPBc4-eV-gS_URRAIoPydjMlChwZ588Ic",
             .lazy = true,
         },
         // SJON — the pngine project-document parser (pngine-shaders

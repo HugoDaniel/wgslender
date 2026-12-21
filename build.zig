@@ -1,18 +1,19 @@
 //! Zig build script for wgslender.
 //!
 //! Produces native CLI, WASM binary, C static library, and LSP server.
-//! Requires Zig 0.16.x or newer.
+//! Requires Zig 0.17.x.
 
 const std = @import("std");
 const builtin = @import("builtin");
 
 comptime {
-    if (builtin.zig_version.major != 0 or builtin.zig_version.minor < 16) {
-        @compileError("wgslender requires Zig 0.16.x or newer");
+    const minimum = std.SemanticVersion.parse("0.17.1") catch unreachable;
+    if (builtin.zig_version.order(minimum) == .lt) {
+        @panic("wgslender requires Zig 0.17.1 or newer");
     }
 }
 
-pub fn build(b: *std.Build) void {
+pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
@@ -40,7 +41,7 @@ pub fn build(b: *std.Build) void {
     // completes this returns null and the runner re-runs build(); on
     // that pass the native graph is configured without project support,
     // exactly like `-Dlsp=false`.
-    const sjon_dep = if (want_lsp) b.lazyDependency("sjon", .{
+    const sjon_dep = if (want_lsp) try b.dependencyLazy("sjon", .{
         .target = target,
         .optimize = optimize,
         .@"plugin-exec" = false,
@@ -162,9 +163,7 @@ pub fn build(b: *std.Build) void {
     // The CLI is a side-effecting step: it writes files and reads stdin,
     // neither of which the run cache can see (mapping row B14).
     run_cmd.has_side_effects = true;
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
     const run_step = b.step("run", "Run the wgslender CLI");
     run_step.dependOn(&run_cmd.step);
 
@@ -246,7 +245,7 @@ pub fn build(b: *std.Build) void {
         const query = std.Target.Query.parse(.{ .arch_os_abi = triple }) catch unreachable;
         const archive = staticLibrary(b, b.resolveTargetQuery(query), .ReleaseFast, core_options_mod);
         const link = b.addSystemCommand(&.{ b.graph.zig_exe, "cc", "-target", triple, "-shared", "-Wl,--whole-archive" });
-        link.addFileArg(archive.getEmittedBin());
+        link.addFileArg2(archive.getEmittedBin(), .{});
         link.addArgs(&.{ "-Wl,--no-whole-archive", "-o" });
         _ = link.addOutputFileArg(b.fmt("libwgslender-{s}.so", .{triple}));
         link.setName(b.fmt("link libwgslender.a into a shared object ({s})", .{triple}));
@@ -863,7 +862,7 @@ pub fn build(b: *std.Build) void {
         });
         const run_tint_triage = b.addRunArtifact(tint_triage_exe);
         run_tint_triage.setCwd(b.path("."));
-        if (b.args) |triage_args| run_tint_triage.addArgs(triage_args);
+        run_tint_triage.addPassthruArgs();
         const tint_triage_step = b.step("tint-triage", "Tint-oracle triage worklist/report tool");
         tint_triage_step.dependOn(&run_tint_triage.step);
         // The tool's pure-fn tests (arg parsing, TSV escaping) run corpus-free.
@@ -887,7 +886,7 @@ pub fn build(b: *std.Build) void {
     run_gen_xid.setCwd(b.path("."));
     // Writes into the source tree; must re-run on every invocation (B14).
     run_gen_xid.has_side_effects = true;
-    if (b.args) |gen_args| run_gen_xid.addArgs(gen_args);
+    run_gen_xid.addPassthruArgs();
     const gen_xid_step = b.step("gen-xid", "Regenerate src/unicode_xid_data.zig from the pinned UCD");
     gen_xid_step.dependOn(&run_gen_xid.step);
     // The generator's parse/merge/emit logic is tested corpus-free.
@@ -1173,7 +1172,7 @@ pub fn build(b: *std.Build) void {
         if (inercia_path) |path| {
             if (hasFile(b, "tests/pngine_corpus_test.zig")) {
                 const corpus_options = b.addOptions();
-                corpus_options.addOption([]const u8, "inercia_root", b.pathFromRoot(path));
+                corpus_options.addOptionPathUntracked("inercia_root", b.graph.cwdRelativePath(path));
                 const native_source_provider_mod = b.addModule("native_source_provider", .{
                     .root_source_file = b.path("lsp/native/source_provider.zig"),
                     .target = target,
@@ -1546,7 +1545,15 @@ pub fn build(b: *std.Build) void {
 /// Used to keep the exhaustive test tier (`tests/exhaustive/`, a licensed
 /// submodule) optional: a checkout without it configures and tests normally.
 fn hasFile(b: *std.Build, path: []const u8) bool {
-    b.build_root.handle.access(b.graph.io, path, .{}) catch return false;
+    // 0.17: the build root is a Cache.Path (root_dir + sub_path), not a
+    // Cache.Directory (mapping row B04).
+    var buf: [std.fs.max_path_bytes]u8 = undefined;
+    const full = if (b.root.sub_path.len == 0) path else std.fmt.bufPrint(
+        &buf,
+        "{s}/{s}",
+        .{ b.root.sub_path, path },
+    ) catch return false;
+    b.root.root_dir.handle.access(b.graph.io, full, .{}) catch return false;
     return true;
 }
 
