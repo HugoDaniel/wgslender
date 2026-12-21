@@ -136,7 +136,7 @@ pub const ExprStage = enum(u2) {
     runtime_expr, // Only evaluable at runtime
 
     pub fn combine(a: ExprStage, b: ExprStage) ExprStage {
-        return @enumFromInt(@max(@intFromEnum(a), @intFromEnum(b)));
+        return @fromBackingInt(@intCast(@max(@backingInt(a), @backingInt(b))));
     }
 };
 
@@ -769,7 +769,7 @@ pub fn setSymbolType(v: *Validator, sym_idx: Ast.SymbolIndex, typ: ?Types.Type) 
 /// constructor-inference families, whose allocations DO propagate `error.OutOfMemory`
 /// because their failure would corrupt the inferred type (see Block 1.5).
 pub fn fmtError(v: *Validator, comptime fmt: []const u8, args: anytype) []const u8 {
-    return std.fmt.allocPrint(v.arena, fmt, args) catch fmt;
+    return v.arena.print(fmt, args) catch fmt;
 }
 
 // -- Single-offset helpers (kept for backward compat / simple cases) ------
@@ -999,7 +999,7 @@ pub fn classifyExprStageDepth(v: *const Validator, expr: Ast.Expr, depth: u32) E
         .binary => |e| {
             const left = v.classifyExprStageDepth(e.left, depth + 1);
             const right = v.classifyExprStageDepth(e.right, depth + 1);
-            return @enumFromInt(@max(@intFromEnum(left), @intFromEnum(right)));
+            return @fromBackingInt(@intCast(@max(@backingInt(left), @backingInt(right))));
         },
         .unary => |e| return v.classifyExprStageDepth(e.operand, depth + 1),
         .paren => |e| return v.classifyExprStageDepth(e.expr, depth + 1),
@@ -1009,7 +1009,7 @@ pub fn classifyExprStageDepth(v: *const Validator, expr: Ast.Expr, depth: u32) E
             var max_stage: ExprStage = .const_expr;
             for (e.args.items) |arg| {
                 const arg_stage = v.classifyExprStageDepth(arg, depth + 1);
-                max_stage = @enumFromInt(@max(@intFromEnum(max_stage), @intFromEnum(arg_stage)));
+                max_stage = @fromBackingInt(@intCast(@max(@backingInt(max_stage), @backingInt(arg_stage))));
             }
             // Check if callee is a const-evaluable builtin
             if (e.func) |func| {
@@ -1017,7 +1017,7 @@ pub fn classifyExprStageDepth(v: *const Validator, expr: Ast.Expr, depth: u32) E
                     .ident => |ident| {
                         if (Builtins.lookup(ident.name)) |bi| {
                             if (bi.stage != .const_eval) {
-                                max_stage = @enumFromInt(@max(@intFromEnum(max_stage), @intFromEnum(ExprStage.runtime_expr)));
+                                max_stage = @fromBackingInt(@intCast(@max(@backingInt(max_stage), @backingInt(ExprStage.runtime_expr))));
                             }
                         }
                     },
@@ -1029,7 +1029,7 @@ pub fn classifyExprStageDepth(v: *const Validator, expr: Ast.Expr, depth: u32) E
         .index => |e| {
             const base = v.classifyExprStageDepth(e.base, depth + 1);
             const idx_stage = v.classifyExprStageDepth(e.idx, depth + 1);
-            return @enumFromInt(@max(@intFromEnum(base), @intFromEnum(idx_stage)));
+            return @fromBackingInt(@intCast(@max(@backingInt(base), @backingInt(idx_stage))));
         },
         .member => |e| return v.classifyExprStageDepth(e.base, depth + 1),
     }

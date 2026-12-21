@@ -165,7 +165,7 @@ pub const ReparseResult = struct {
     /// add/sub hot path after splice, so the hot path can locate an
     /// anchor's enclosing scope in O(CST depth) via `scopeAtCstNode`.
     ///
-    /// Key is the raw `@intFromEnum(Cst.NodeIndex)` to keep the map
+    /// Key is the raw `@backingInt(Cst.NodeIndex)` to keep the map
     /// storage `*Ast.Module`-agnostic. Lives on `ReparseResult` (not
     /// `Ast.Module`) so non-incremental consumers — `validate`,
     /// `minify`, `reflect` — pay no extra allocation.

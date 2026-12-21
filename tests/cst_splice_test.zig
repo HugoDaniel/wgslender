@@ -26,7 +26,7 @@ fn renderTree(
     node_idx: Cst.NodeIndex,
 ) !void {
     const n = tree.getNode(node_idx);
-    const header = try std.fmt.allocPrint(gpa, "({s} {d}..{d}", .{ @tagName(n.kind), n.start, n.end });
+    const header = try gpa.print("({s} {d}..{d}", .{ @tagName(n.kind), n.start, n.end });
     defer gpa.free(header);
     try buf.appendSlice(gpa, header);
     const children = tree.children[n.first_child .. n.first_child + n.child_count];
@@ -38,7 +38,7 @@ fn renderTree(
             const token = el.asToken().?;
             const starts = tree.tokens.items(.start);
             const ends = tree.tokens.items(.end);
-            const leaf = try std.fmt.allocPrint(gpa, "[t{d}:{d}..{d}]", .{ token, starts[token], ends[token] });
+            const leaf = try gpa.print("[t{d}:{d}..{d}]", .{ token, starts[token], ends[token] });
             defer gpa.free(leaf);
             try buf.appendSlice(gpa, leaf);
         }

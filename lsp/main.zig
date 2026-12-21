@@ -180,8 +180,8 @@ const PnginePartTransport = struct {
 
     fn partErrorCode(err: anyerror) lsp.JsonRPCMessage.Response.Error.Code {
         return switch (err) {
-            error.MissingPart => @enumFromInt(-32010),
-            error.StalePart => @enumFromInt(-32011),
+            error.MissingPart => @fromBackingInt(@intCast(-32010)),
+            error.StalePart => @fromBackingInt(@intCast(-32011)),
             error.InvalidPartUri, error.NotInlinePart => .invalid_params,
             else => .internal_error,
         };

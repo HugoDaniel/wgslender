@@ -406,7 +406,7 @@ pub fn initialized(self: *NativeServer, arena: std.mem.Allocator, _: lsp.types.I
 
     const id = self.next_request_id;
     self.next_request_id +%= 1;
-    const json = std.fmt.allocPrint(arena,
+    const json = arena.print(
         \\{{"jsonrpc":"2.0","id":{d},"method":"client/registerCapability","params":{{"registrations":[{{"id":"wgslender-pngine-watch","method":"workspace/didChangeWatchedFiles","registerOptions":{{"watchers":[{{"globPattern":"**/*.sjon"}},{{"globPattern":"**/*.wgsl"}}]}}}}]}}}}
     , .{id}) catch return;
     self.transport.writeJsonMessage(self.io, json) catch {};

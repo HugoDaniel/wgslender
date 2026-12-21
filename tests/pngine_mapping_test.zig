@@ -548,8 +548,8 @@ test "A39 a shared fragment maps to the same author range in every root" {
     };
     var roots: [4]u32 = undefined;
     for (directives, 0..) |directive, i| {
-        const text = try std.fmt.allocPrint(f.arena.allocator(), "{s}\nfn root{d}() {{}}\n", .{ directive, i });
-        roots[i] = try f.addRoot(try std.fmt.allocPrint(f.arena.allocator(), "root{d}", .{i}), text, &.{"shared"});
+        const text = try f.arena.allocator().print("{s}\nfn root{d}() {{}}\n", .{ directive, i });
+        roots[i] = try f.addRoot(try f.arena.allocator().print("root{d}", .{i}), text, &.{"shared"});
     }
 
     const author = try spanOf(shared_text, "fn shared() {}");

@@ -144,7 +144,7 @@ const Scanner = struct {
 
     fn note(self: *Scanner, comptime format: []const u8, args: anytype) !void {
         if (self.reason != null) return;
-        self.reason = try std.fmt.allocPrint(self.arena, format, args);
+        self.reason = try self.arena.print(format, args);
     }
 
     /// Enumerate one directory, queue child directories, and load immediate

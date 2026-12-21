@@ -331,9 +331,8 @@ test "pipeline: smoke test runs the default pass list" {
 
     var state = State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize, .parse, .mark_api_facing, .dce, .compute_usage,
-        .build_reserved_names, .init_source_map, .build_renamer, .print,
-        .finalize_source_map,
+        .tokenize,             .parse,           .mark_api_facing, .dce,   .compute_usage,
+        .build_reserved_names, .init_source_map, .build_renamer,   .print, .finalize_source_map,
     }, .{});
 
     try std.testing.expect(state.module != null);
@@ -350,7 +349,7 @@ test "pipeline: parse error short-circuits subsequent passes" {
 
     var state = State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize, .parse, .mark_api_facing, .dce, .compute_usage,
+        .tokenize,             .parse,         .mark_api_facing, .dce, .compute_usage,
         .build_reserved_names, .build_renamer, .print,
     }, .{});
 
@@ -367,7 +366,7 @@ test "pipeline: analysis-only run (no print) for downstream tooling" {
 
     var state = State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize, .parse, .mark_api_facing, .dce, .compute_usage,
+        .tokenize,             .parse,         .mark_api_facing, .dce, .compute_usage,
         .build_reserved_names, .build_renamer,
     }, .{});
 

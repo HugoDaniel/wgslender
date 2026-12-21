@@ -120,7 +120,7 @@ fn reportMatch(ctx: *Context, outer: Ast.Expr, m: Match) !void {
     const a_text = exprText(ctx, m.a) orelse return;
     const b_text = exprText(ctx, m.b) orelse return;
     const t_text = exprText(ctx, m.t) orelse return;
-    const replacement = try std.fmt.allocPrint(ctx.arena, "mix({s}, {s}, {s})", .{ a_text, b_text, t_text });
+    const replacement = try ctx.arena.print("mix({s}, {s}, {s})", .{ a_text, b_text, t_text });
 
     const fix = try ctx.arena.create(Diagnostic.Fix);
     fix.* = .{

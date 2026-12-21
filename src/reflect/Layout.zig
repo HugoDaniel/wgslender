@@ -1101,7 +1101,7 @@ pub const LayoutComputer = struct {
 
     /// Format a string, allocating from self.arena.
     fn fmtAlloc(self: *LayoutComputer, comptime fmt: []const u8, args: anytype) []const u8 {
-        return std.fmt.allocPrint(self.arena, fmt, args) catch "";
+        return self.arena.print(fmt, args) catch "";
     }
 };
 

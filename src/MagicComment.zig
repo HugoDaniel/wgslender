@@ -276,8 +276,7 @@ fn emitUnknown(
     line: u32,
     text: []const u8,
 ) Allocator.Error!void {
-    const msg = try std.fmt.allocPrint(
-        arena,
+    const msg = try arena.print(
         "unknown wgslender minify directive: '{s}'",
         .{text},
     );

@@ -245,7 +245,7 @@ fn mustNotBeRenamed(self: *const MinifyRenamer, idx: u32, sym: *const Ast.Symbol
     // also what keeps the renamer's slot sequence identical to a fresh
     // parse's.
     if (sym.flags.is_retired) return true;
-    if (self.rename_policy) |pol| return pol.mustNotRename(@enumFromInt(idx));
+    if (self.rename_policy) |pol| return pol.mustNotRename(@fromBackingInt(@intCast(idx)));
     return false;
 }
 
@@ -698,8 +698,8 @@ test "renamer: NoOpRenamer returns original names" {
     };
     var noop = NoOpRenamer.init(&symbols);
     noop.renamer.ptr = @ptrCast(&noop); // Fix self-pointer after move
-    try std.testing.expectEqualStrings("myFunc", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
-    try std.testing.expectEqualStrings("myVar", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1))));
+    try std.testing.expectEqualStrings("myFunc", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
+    try std.testing.expectEqualStrings("myVar", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1)))));
 }
 
 test "renamer: NoOpRenamer handles invalid ref" {
@@ -716,7 +716,7 @@ test "renamer: NoOpRenamer handles out-of-bounds ref" {
     };
     var noop = NoOpRenamer.init(&symbols);
     noop.renamer.ptr = @ptrCast(&noop);
-    try std.testing.expectEqualStrings("", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(100))));
+    try std.testing.expectEqualStrings("", noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(100)))));
 }
 
 test "renamer: MinifyRenamer full workflow" {
@@ -758,8 +758,8 @@ test "renamer: MinifyRenamer full workflow" {
     // Simulate use counts
     var uses = std.AutoHashMapUnmanaged(Ast.SymbolIndex, u32){};
     defer uses.deinit(std.testing.allocator);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(1)), 5);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(2)), 3);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(1))), 5);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(2))), 3);
 
     renamer.accumulateSymbolUseCounts(&uses);
     try renamer.allocateSlots();
@@ -767,11 +767,11 @@ test "renamer: MinifyRenamer full workflow" {
     try renamer.assignNames();
 
     // Entry point should keep its name
-    try std.testing.expectEqualStrings("entryMain", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
+    try std.testing.expectEqualStrings("entryMain", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
 
     // Renamed symbols should have short names
-    const name1 = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1)));
-    const name2 = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(2)));
+    const name1 = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1))));
+    const name2 = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(2))));
     try std.testing.expect(name1.len > 0);
     try std.testing.expect(name2.len > 0);
     try std.testing.expect(!std.mem.eql(u8, name1, "helperFunc"));
@@ -806,7 +806,7 @@ test "renamer: MinifyRenamer zero use count not renamed" {
     try renamer.assignNames();
 
     // Zero use count means no slot allocated, returns original name
-    try std.testing.expectEqualStrings("unused", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
+    try std.testing.expectEqualStrings("unused", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
 }
 
 test "renamer: MinifyRenamer rename policy pin" {
@@ -842,14 +842,14 @@ test "renamer: MinifyRenamer rename policy pin" {
 
     var uses = std.AutoHashMapUnmanaged(Ast.SymbolIndex, u32){};
     defer uses.deinit(std.testing.allocator);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(0)), 10);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(0))), 10);
 
     renamer.accumulateSymbolUseCounts(&uses);
     try renamer.allocateSlots();
     try renamer.assignNames();
 
     // Policy-pinned symbol should keep its original name.
-    try std.testing.expectEqualStrings("keepMe", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
+    try std.testing.expectEqualStrings("keepMe", renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
 }
 
 test "renamer: nameForSymbol stays valid after name_buf grows post-assignNames" {
@@ -887,20 +887,20 @@ test "renamer: nameForSymbol stays valid after name_buf grows post-assignNames" 
 
     var uses = std.AutoHashMapUnmanaged(Ast.SymbolIndex, u32){};
     defer uses.deinit(std.testing.allocator);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(0)), 5);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(1)), 3);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(2)), 1);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(0))), 5);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(1))), 3);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(2))), 1);
 
     renamer.accumulateSymbolUseCounts(&uses);
     try renamer.allocateSlots();
     try renamer.assignNames();
 
     // Snapshot the names before forcing a realloc.
-    const before_0 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
+    const before_0 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
     defer std.testing.allocator.free(before_0);
-    const before_1 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1))));
+    const before_1 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1)))));
     defer std.testing.allocator.free(before_1);
-    const before_2 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(2))));
+    const before_2 = try std.testing.allocator.dupe(u8, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(2)))));
     defer std.testing.allocator.free(before_2);
 
     // Force name_buf to reallocate. ensureTotalCapacity bumps capacity
@@ -911,9 +911,9 @@ test "renamer: nameForSymbol stays valid after name_buf grows post-assignNames" 
 
     // Same lookups must still return identical bytes — slots resolve
     // through name_offsets, not a stale slice.
-    try std.testing.expectEqualStrings(before_0, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))));
-    try std.testing.expectEqualStrings(before_1, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1))));
-    try std.testing.expectEqualStrings(before_2, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(2))));
+    try std.testing.expectEqualStrings(before_0, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))));
+    try std.testing.expectEqualStrings(before_1, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1)))));
+    try std.testing.expectEqualStrings(before_2, renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(2)))));
 }
 
 test "renamer: CharFreq scan lowercase" {
@@ -1014,13 +1014,13 @@ test "renamer: MinifyRenamer skips reserved names" {
 
     var uses = std.AutoHashMapUnmanaged(Ast.SymbolIndex, u32){};
     defer uses.deinit(std.testing.allocator);
-    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @enumFromInt(0)), 5);
+    try uses.put(std.testing.allocator, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(0))), 5);
 
     renamer.accumulateSymbolUseCounts(&uses);
     try renamer.allocateSlots();
     try renamer.assignNames();
 
-    const name = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0)));
+    const name = renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0))));
     // Assigned name should not be a reserved name
     try std.testing.expect(!reserved.contains(name));
 }

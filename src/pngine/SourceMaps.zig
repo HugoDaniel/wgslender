@@ -207,8 +207,7 @@ pub fn warningLine(
     root_name: []const u8,
     dropped: u32,
 ) Allocator.Error![]u8 {
-    return std.fmt.allocPrint(
-        gpa,
+    return gpa.print(
         "warning: dropped {d} source-map mapping{s} with no honest author origin in pngine module '{s}'\n",
         .{ dropped, if (dropped == 1) "" else "s", root_name },
     );

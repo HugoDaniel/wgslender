@@ -609,8 +609,7 @@ test "T10 identical findings in four roots dedupe once and name every root" {
     var seen: usize = 0;
     for (diag.related) |rel| {
         if (!std.mem.startsWith(u8, rel.message, "root '")) continue;
-        const expected = try std.fmt.allocPrint(
-            testing.allocator,
+        const expected = try testing.allocator.print(
             "root '{s}'",
             .{expected_roots[seen]},
         );
@@ -1082,16 +1081,14 @@ test "T22 import depth overflow is P0002 naming the bound" {
     var i: usize = 0;
     while (i < fragment_count) : (i += 1) {
         if (i + 1 < fragment_count) {
-            const line = try std.fmt.allocPrint(
-                testing.allocator,
+            const line = try testing.allocator.print(
                 "(wgsl :name f{d} :file \"f{d}.wgsl\" :imports [f{d}])\n",
                 .{ i, i, i + 1 },
             );
             defer testing.allocator.free(line);
             try program.appendSlice(testing.allocator, line);
         } else {
-            const line = try std.fmt.allocPrint(
-                testing.allocator,
+            const line = try testing.allocator.print(
                 "(wgsl :name f{d} :file \"f{d}.wgsl\")\n",
                 .{ i, i },
             );
@@ -1107,9 +1104,9 @@ test "T22 import depth overflow is P0002 naming the bound" {
     try fake.addFile("/ws/program.sjon", program.items);
     i = 0;
     while (i < fragment_count) : (i += 1) {
-        const text = try std.fmt.allocPrint(testing.allocator, "// f{d}", .{i});
+        const text = try testing.allocator.print("// f{d}", .{i});
         defer testing.allocator.free(text);
-        const path = try std.fmt.allocPrint(testing.allocator, "/ws/f{d}.wgsl", .{i});
+        const path = try testing.allocator.print("/ws/f{d}.wgsl", .{i});
         defer testing.allocator.free(path);
         try fake.addFile(path, text);
     }

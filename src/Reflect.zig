@@ -1287,8 +1287,8 @@ test "reflect: getSymbolName valid ref" {
         .{ .original_name = "foo", .kind = .function, .flags = .{} },
         .{ .original_name = "bar", .kind = .@"var", .flags = .{} },
     };
-    try std.testing.expectEqualStrings("foo", getSymbolName(@enumFromInt(0), &symbols));
-    try std.testing.expectEqualStrings("bar", getSymbolName(@enumFromInt(1), &symbols));
+    try std.testing.expectEqualStrings("foo", getSymbolName(@fromBackingInt(@intCast(0)), &symbols));
+    try std.testing.expectEqualStrings("bar", getSymbolName(@fromBackingInt(@intCast(1)), &symbols));
 }
 
 test "reflect: getSymbolName invalid ref" {
@@ -1302,12 +1302,12 @@ test "reflect: getSymbolName out of bounds" {
     const symbols = [_]Ast.Symbol{
         .{ .original_name = "foo", .kind = .function, .flags = .{} },
     };
-    try std.testing.expectEqualStrings("", getSymbolName(@enumFromInt(10), &symbols));
+    try std.testing.expectEqualStrings("", getSymbolName(@fromBackingInt(@intCast(10)), &symbols));
 }
 
 test "reflect: getSymbolName empty symbols" {
     const symbols = [_]Ast.Symbol{};
-    try std.testing.expectEqualStrings("", getSymbolName(@enumFromInt(0), &symbols));
+    try std.testing.expectEqualStrings("", getSymbolName(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "reflect: parseIntAttr literal" {

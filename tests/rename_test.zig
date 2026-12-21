@@ -215,7 +215,7 @@ test "references and rename reject a retired direct target" {
     var fresh: ?Ast.SymbolIndex = null;
     for (state.module.symbols.items, 0..) |sym, i| {
         if (sym.kind != .let or !std.mem.eql(u8, sym.original_name, "stale")) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         if (sym.flags.is_retired) retired = ref else fresh = ref;
     }
     try std.testing.expect(retired != null);
@@ -252,11 +252,11 @@ test "no-op renamer returns empty for a retired ref" {
     noop.renamer.ptr = @ptrCast(&noop);
     try std.testing.expectEqualStrings(
         "live",
-        noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))),
+        noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))),
     );
     try std.testing.expectEqualStrings(
         "",
-        noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1))),
+        noop.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1)))),
     );
 }
 

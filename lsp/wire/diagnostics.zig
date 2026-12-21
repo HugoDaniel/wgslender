@@ -55,7 +55,7 @@ pub fn appendDiagnosticItem(
     primitives.appendStr(buf, allocator, ",\"character\":");
     primitives.appendUint(buf, allocator, diag.range.end.character);
     primitives.appendStr(buf, allocator, "}},\"severity\":");
-    primitives.appendUint(buf, allocator, @intFromEnum(diag.severity));
+    primitives.appendUint(buf, allocator, @backingInt(diag.severity));
     primitives.appendStr(buf, allocator, ",\"source\":\"wgslender\",\"message\":\"");
     Diagnostic.appendJsonEscaped(buf, allocator, diag.message) catch {};
     primitives.appendStr(buf, allocator, "\"");
@@ -93,7 +93,7 @@ pub fn appendDiagnosticItem(
         primitives.appendStr(buf, allocator, ",\"tags\":[");
         for (diag.tags, 0..) |tag, ti| {
             if (ti > 0) buf.append(allocator, ',') catch {};
-            primitives.appendUint(buf, allocator, @intFromEnum(tag));
+            primitives.appendUint(buf, allocator, @backingInt(tag));
         }
         primitives.appendStr(buf, allocator, "]");
     }

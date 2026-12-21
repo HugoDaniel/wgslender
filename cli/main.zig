@@ -161,7 +161,7 @@ pub fn main(init: std.process.Init) !void {
             const path = args.input_path orelse "<stdin>";
             selection_failure = .{
                 .kind = err,
-                .message = std.fmt.allocPrint(arena, "cannot read input file '{s}': {s}", .{ path, @errorName(err) }) catch &.{},
+                .message = arena.print("cannot read input file '{s}': {s}", .{ path, @errorName(err) }) catch &.{},
             };
             exitSelectionFailure(io, &selection_failure);
         }

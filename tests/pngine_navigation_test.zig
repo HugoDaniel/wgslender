@@ -84,7 +84,7 @@ fn expectPart(actual: Types.PartId, expected: Types.PartId) !void {
 fn symbolByName(module: *const wgslender.Ast.Module, name: []const u8) ?wgslender.Ast.SymbolIndex {
     for (module.symbols.items, 0..) |symbol, index| {
         if (symbol.flags.is_retired) continue;
-        if (std.mem.eql(u8, symbol.original_name, name)) return @enumFromInt(@as(u32, @intCast(index)));
+        if (std.mem.eql(u8, symbol.original_name, name)) return @fromBackingInt(@intCast(@as(u32, @intCast(index))));
     }
     return null;
 }

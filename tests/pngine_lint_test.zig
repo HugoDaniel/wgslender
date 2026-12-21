@@ -71,7 +71,7 @@ fn expectRelatedRoots(diag: Handler.LspDiagnostic, expected: []const []const u8)
     var seen: usize = 0;
     for (diag.related) |rel| {
         if (!std.mem.startsWith(u8, rel.message, "root '")) continue;
-        const want = try std.fmt.allocPrint(testing.allocator, "root '{s}'", .{expected[seen]});
+        const want = try testing.allocator.print("root '{s}'", .{expected[seen]});
         defer testing.allocator.free(want);
         try testing.expectEqualStrings(want, rel.message);
         try testing.expectEqualStrings("file:///ws/program.sjon", rel.uri);

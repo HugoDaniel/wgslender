@@ -130,12 +130,10 @@ test "predeclared: all_type_names completeness and no duplicates" {
     const names = Predeclared.all_type_names;
     // Representative membership across every family.
     const must_have = [_][]const u8{
-        "bool", "i32", "u32", "f32", "f16",
-        "sampler", "sampler_comparison",
-        "vec3", "vec3f", "vec2i", "vec4h",
-        "mat4x4", "mat2x2f", "mat3x4h",
-        "array",
-        "texture_2d", "texture_external", "texture_depth_2d", "texture_storage_2d",
+        "bool",       "i32",                "u32",              "f32",                "f16",
+        "sampler",    "sampler_comparison", "vec3",             "vec3f",              "vec2i",
+        "vec4h",      "mat4x4",             "mat2x2f",          "mat3x4h",            "array",
+        "texture_2d", "texture_external",   "texture_depth_2d", "texture_storage_2d",
     };
     for (must_have) |name| {
         try std.testing.expect(listContains(&names, name));

@@ -34,7 +34,7 @@ fn nthFnBody(module: *const Ast.Module, n: usize) ?*Ast.CompoundStmt {
 /// Find a symbol by original name. Returns `.none` if missing.
 fn findSymbol(module: *const Ast.Module, name: []const u8) Ast.SymbolIndex {
     for (module.symbols.items, 0..) |s, i| {
-        if (std.mem.eql(u8, s.original_name, name)) return @enumFromInt(@as(u32, @intCast(i)));
+        if (std.mem.eql(u8, s.original_name, name)) return @fromBackingInt(@intCast(@as(u32, @intCast(i))));
     }
     return .none;
 }
@@ -42,7 +42,7 @@ fn findSymbol(module: *const Ast.Module, name: []const u8) Ast.SymbolIndex {
 fn useCountOf(module: *const Ast.Module, name: []const u8) u32 {
     const idx = findSymbol(module, name);
     if (!idx.isValid()) return 0;
-    const i: usize = @intCast(@intFromEnum(idx));
+    const i: usize = @intCast(@backingInt(idx));
     if (i >= module.use_counts.counts.len) return 0;
     return module.use_counts.counts[i];
 }

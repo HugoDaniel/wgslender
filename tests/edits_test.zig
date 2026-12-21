@@ -508,7 +508,7 @@ test "edits: retired direct target yields no references or rename edits" {
     var fresh: ?Ast.SymbolIndex = null;
     for (state.module.symbols.items, 0..) |sym, i| {
         if (sym.kind != .let or !std.mem.eql(u8, sym.original_name, "stale")) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         if (sym.flags.is_retired) retired = ref else fresh = ref;
     }
     try std.testing.expect(retired != null);

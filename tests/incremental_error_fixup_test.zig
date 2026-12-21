@@ -181,8 +181,7 @@ test "F-SHIFT-03: large positive delta keeps a downstream E0102 correct" {
         "fn f() -> i32 { return 1; } fn g() -> i32 { return q; let q: i32 = 1; return q; }";
     const start: u32 = at(src, "return 1;");
     const big = "return 0+1+2+3+4+5+6+7+8+9+10+11+12+13+14+15+16+17+18+19+20+21+22+23+24+25+26+27+28+29+30+31+32+33+34+35+36+37+38+39+40+41+42+43+44+45+46+47+48+49+50+51+52+53+54+55+56+57;";
-    const new_src = try std.fmt.allocPrint(
-        std.testing.allocator,
+    const new_src = try std.testing.allocator.print(
         "fn f() -> i32 {{ {s} }} fn g() -> i32 {{ return q; let q: i32 = 1; return q; }}",
         .{big},
     );

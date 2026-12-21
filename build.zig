@@ -1566,7 +1566,7 @@ fn addTestStep(
     test_step: *std.Build.Step,
     source: []const u8,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     imports: []const std.Build.Module.Import,
 ) ?*std.Build.Step {
     if (!hasFile(b, source)) return null;
@@ -1606,7 +1606,7 @@ fn addTestStep(
 fn staticLibrary(
     b: *std.Build,
     target: std.Build.ResolvedTarget,
-    optimize: std.builtin.OptimizeMode,
+    optimize: std.lang.Optimize,
     build_options_mod: *std.Build.Module,
 ) *std.Build.Step.Compile {
     return b.addLibrary(.{

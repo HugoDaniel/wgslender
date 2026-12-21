@@ -465,8 +465,7 @@ test "minify inlay: KB rollover for >=1024 B values" {
     try src.appendSlice(arena.allocator(), "fn big() {\n");
     var i: usize = 0;
     while (i < 200) : (i += 1) {
-        const line = try std.fmt.allocPrint(
-            arena.allocator(),
+        const line = try arena.allocator().print(
             "  let v{d} = {d}.0;\n",
             .{ i, i },
         );

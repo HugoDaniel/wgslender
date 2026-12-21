@@ -82,22 +82,22 @@ test "isXidContinue: ASCII letters/digits/underscore" {
 }
 
 test "isXidStart: non-ASCII XID characters" {
-    try std.testing.expect(isXidStart(0x00E9));   // é
-    try std.testing.expect(isXidStart(0x4E2D));   // 中
-    try std.testing.expect(isXidStart(0x03B1));   // α (Greek small alpha)
-    try std.testing.expect(isXidStart(0x1D400));  // 𝐀 (Mathematical Bold Capital A)
-    try std.testing.expect(isXidStart(0x20000));  // 𠀀 (CJK Ideograph Ext B)
+    try std.testing.expect(isXidStart(0x00E9)); // é
+    try std.testing.expect(isXidStart(0x4E2D)); // 中
+    try std.testing.expect(isXidStart(0x03B1)); // α (Greek small alpha)
+    try std.testing.expect(isXidStart(0x1D400)); // 𝐀 (Mathematical Bold Capital A)
+    try std.testing.expect(isXidStart(0x20000)); // 𠀀 (CJK Ideograph Ext B)
 }
 
 test "isXidStart: rejects emoji and combining marks" {
     try std.testing.expect(!isXidStart(0x1F389)); // 🎉
-    try std.testing.expect(!isXidStart(0x0301));  // combining acute
-    try std.testing.expect(!isXidStart(0x200D));  // ZWJ
+    try std.testing.expect(!isXidStart(0x0301)); // combining acute
+    try std.testing.expect(!isXidStart(0x200D)); // ZWJ
 }
 
 test "isXidContinue: combining marks accepted, emoji rejected" {
-    try std.testing.expect(isXidContinue(0x0301));  // combining acute
-    try std.testing.expect(isXidContinue(0x4E2D));  // 中
+    try std.testing.expect(isXidContinue(0x0301)); // combining acute
+    try std.testing.expect(isXidContinue(0x4E2D)); // 中
     try std.testing.expect(isXidContinue(0x20000)); // 𠀀
     try std.testing.expect(!isXidContinue(0x1F389)); // 🎉
 }

@@ -205,7 +205,7 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
         // Emit any comments that appear before this token
         while (comment_idx < comment_ranges.items.len and comment_ranges.items[comment_idx].start < tok_start) {
             const cr = comment_ranges.items[comment_idx];
-            emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, cr.start, cr.end, @intFromEnum(SemanticTokenType.comment), 0);
+            emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, cr.start, cr.end, @backingInt(SemanticTokenType.comment), 0);
             comment_idx += 1;
         }
 
@@ -239,16 +239,16 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
             .keyword_var,
             .keyword_while,
             => {
-                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.keyword), 0);
+                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.keyword), 0);
             },
             .true_literal, .false_literal => {
-                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.keyword), MOD_READONLY);
+                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.keyword), MOD_READONLY);
             },
             .int_literal, .float_literal => {
-                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.number), 0);
+                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.number), 0);
             },
             .at => {
-                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.decorator), 0);
+                emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.decorator), 0);
             },
             .ident => {
                 const name = identAt(source_z, tok_start);
@@ -256,7 +256,7 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
 
                 // Check if it's a builtin function
                 if (Builtins.lookup(name) != null) {
-                    emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.function), MOD_DEFAULT_LIBRARY);
+                    emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.function), MOD_DEFAULT_LIBRARY);
                     continue;
                 }
 
@@ -280,7 +280,7 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
 
                 // Check if it's a builtin type name
                 if (isBuiltinTypeName(name)) {
-                    emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @intFromEnum(SemanticTokenType.type_name), MOD_DEFAULT_LIBRARY);
+                    emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, tok_start, tok_start + tok_len, @backingInt(SemanticTokenType.type_name), MOD_DEFAULT_LIBRARY);
                     continue;
                 }
 
@@ -293,7 +293,7 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
     // Emit any trailing comments
     while (comment_idx < comment_ranges.items.len) {
         const cr = comment_ranges.items[comment_idx];
-        emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, cr.start, cr.end, @intFromEnum(SemanticTokenType.comment), 0);
+        emitSemanticToken(handler.gpa, &pm, &data, &prev_line, &prev_char, cr.start, cr.end, @backingInt(SemanticTokenType.comment), 0);
         comment_idx += 1;
     }
 
@@ -348,12 +348,12 @@ fn classifyIdentifier(resolver: *Resolver, tok_start: u32, name: []const u8) ?Cl
 fn classificationOf(sym: Ast.Symbol, assembled_start: u32) ?Classification {
     if (sym.flags.is_retired) return null;
     const token_type: u32 = switch (sym.kind) {
-        .function => @intFromEnum(SemanticTokenType.function),
-        .@"struct" => @intFromEnum(SemanticTokenType.@"struct"),
-        .parameter => @intFromEnum(SemanticTokenType.parameter),
-        .@"const", .override => @intFromEnum(SemanticTokenType.variable),
-        .let, .@"var" => @intFromEnum(SemanticTokenType.variable),
-        else => @intFromEnum(SemanticTokenType.variable),
+        .function => @backingInt(SemanticTokenType.function),
+        .@"struct" => @backingInt(SemanticTokenType.@"struct"),
+        .parameter => @backingInt(SemanticTokenType.parameter),
+        .@"const", .override => @backingInt(SemanticTokenType.variable),
+        .let, .@"var" => @backingInt(SemanticTokenType.variable),
+        else => @backingInt(SemanticTokenType.variable),
     };
     var modifiers: u32 = 0;
     if (sym.kind == .@"const" or sym.kind == .override) modifiers |= MOD_READONLY;

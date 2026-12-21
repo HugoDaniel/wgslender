@@ -61,7 +61,7 @@ test "parser: literal value is the lexer's byte-exact number slice" {
         defer arena.deinit();
         const a = arena.allocator();
 
-        const src_bytes = try std.fmt.allocPrint(a, "const X = {s};", .{c.expr});
+        const src_bytes = try a.print("const X = {s};", .{c.expr});
         const source = try a.allocSentinel(u8, src_bytes.len, 0);
         @memcpy(source, src_bytes);
 

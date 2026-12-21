@@ -801,7 +801,6 @@ pub fn checkOneSide(v: *Validator, b: *Ast.BinaryExpr, side: Ast.Expr) void {
     );
 }
 
-
 // Block-flow helpers ----------------------------------------------------
 
 /// Check if a compound statement block contains any exit (break, return, discard).

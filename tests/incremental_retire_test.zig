@@ -89,7 +89,7 @@ fn appendSnapshotLine(
     out: *std.ArrayList([]u8),
     entry: wgslender.Diagnostic.Entry,
 ) !void {
-    const line = try std.fmt.allocPrint(gpa, "{s}|{d}:{d}-{d}:{d}|{s}", .{
+    const line = try gpa.print("{s}|{d}:{d}-{d}:{d}|{s}", .{
         entry.code,
         entry.range.start.line,
         entry.range.start.column,

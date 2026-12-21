@@ -249,7 +249,7 @@ const ScopedProvider = struct {
         dir: []const u8,
     ) anyerror![]Types.Candidate {
         const self: *ScopedProvider = @ptrCast(@alignCast(context));
-        const normalized = std.fs.path.resolve(allocator, &.{dir}) catch return error.OutOfMemory;
+        const normalized = std.fs.path.resolveAlloc(allocator, &.{dir}) catch return error.OutOfMemory;
         defer allocator.free(normalized);
         // An explicit project loads exactly one document. Reporting no
         // other candidate keeps sibling `.sjon` files out of the store and
@@ -274,7 +274,7 @@ fn selectExplicit(
     failure: ?*Failure,
 ) Error!ProjectSelection {
     const gpa = store.gpa;
-    const document_path = std.fs.path.resolve(gpa, &.{project_path}) catch return error.OutOfMemory;
+    const document_path = std.fs.path.resolveAlloc(gpa, &.{project_path}) catch return error.OutOfMemory;
     defer gpa.free(document_path);
     const document_dir = std.fs.path.dirname(document_path) orelse ".";
 
@@ -672,7 +672,7 @@ fn fail(
 ) Error {
     if (failure) |f| {
         if (f.message.len > 0) allocator.free(f.message);
-        f.message = std.fmt.allocPrint(allocator, format, args) catch &.{};
+        f.message = allocator.print(format, args) catch &.{};
         f.kind = kind;
     }
     return kind;
@@ -766,12 +766,12 @@ fn selectionRootNamesAlloc(
 
 fn resolveSourcePath(allocator: std.mem.Allocator, document_path: []const u8, relative: []const u8) ![]u8 {
     if (std.fs.path.isAbsolute(relative)) {
-        return std.fs.path.resolve(allocator, &.{relative});
+        return std.fs.path.resolveAlloc(allocator, &.{relative});
     }
     const dir = std.fs.path.dirname(document_path) orelse ".";
     const joined = try std.fs.path.join(allocator, &.{ dir, relative });
     defer allocator.free(joined);
-    return std.fs.path.resolve(allocator, &.{joined});
+    return std.fs.path.resolveAlloc(allocator, &.{joined});
 }
 
 fn locate(text: []const u8, offset: usize, line: *usize, column: *usize) void {

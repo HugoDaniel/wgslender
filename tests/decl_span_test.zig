@@ -27,7 +27,7 @@ fn findSymByName(module: *const Ast.Module, name: []const u8, skip: usize) Ast.S
     var remaining = skip;
     for (module.symbols.items, 0..) |sym, i| {
         if (std.mem.eql(u8, sym.original_name, name)) {
-            if (remaining == 0) return @enumFromInt(@as(u32, @intCast(i)));
+            if (remaining == 0) return @fromBackingInt(@intCast(@as(u32, @intCast(i))));
             remaining -= 1;
         }
     }
@@ -592,7 +592,7 @@ test "compute.toys: changeTypeEdit no-op is byte-identical" {
     };
     defer dir.close(io);
 
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
+    var gpa: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
     defer _ = gpa.deinit();
     const a = gpa.allocator();
 
@@ -705,7 +705,7 @@ test "compute.toys: removeDeclarationEdit produces parseable rewrites" {
     };
     defer dir.close(io);
 
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
+    var gpa: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
     defer _ = gpa.deinit();
     const a = gpa.allocator();
 

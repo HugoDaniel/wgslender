@@ -567,7 +567,7 @@ pub const ScopeLocalRenamer = struct {
             if (sym.flags.is_retired) continue;
             const index: u32 = @intCast(i);
             if (self.candidates.all.contains(index)) continue;
-            const base_name = base.nameForSymbol(@enumFromInt(index));
+            const base_name = base.nameForSymbol(@fromBackingInt(@intCast(index)));
             if (base_name.len == 0) continue;
             try reserved.put(arena, base_name, {});
         }
@@ -928,7 +928,7 @@ test "minifier: scope-local reserve keeps a missed declaration's base name" {
 
     // The missed declaration's base name is reserved, and no canonical name
     // was handed out on top of it.
-    const base_name = base.nameForSymbol(@enumFromInt(missed_idx));
+    const base_name = base.nameForSymbol(@fromBackingInt(@intCast(missed_idx)));
     try std.testing.expect(base_name.len > 0);
     try std.testing.expect(reserved.contains(base_name));
     var override_iter = scope.overrides.valueIterator();

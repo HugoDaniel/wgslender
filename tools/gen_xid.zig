@@ -121,9 +121,9 @@ const banner_fmt =
 ;
 
 fn emitTable(out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator, want: Property, ranges: []const Range) !void {
-    try out.appendSlice(alloc, try std.fmt.allocPrint(alloc, "pub const {s}: [{d}][2]u32 = .{{\n", .{ want.zigName(), ranges.len }));
+    try out.appendSlice(alloc, try alloc.print("pub const {s}: [{d}][2]u32 = .{{\n", .{ want.zigName(), ranges.len }));
     for (ranges) |r| {
-        try out.appendSlice(alloc, try std.fmt.allocPrint(alloc, "    .{{ 0x{X:0>5}, 0x{X:0>5} }},\n", .{ r.lo, r.hi }));
+        try out.appendSlice(alloc, try alloc.print("    .{{ 0x{X:0>5}, 0x{X:0>5} }},\n", .{ r.lo, r.hi }));
     }
     try out.appendSlice(alloc, "};\n");
 }
@@ -131,7 +131,7 @@ fn emitTable(out: *std.ArrayListUnmanaged(u8), alloc: std.mem.Allocator, want: P
 /// Render the full contents of `src/unicode_xid_data.zig`.
 pub fn emit(alloc: std.mem.Allocator, version: []const u8, start: []const Range, cont: []const Range) ![]u8 {
     var out: std.ArrayListUnmanaged(u8) = .empty;
-    try out.appendSlice(alloc, try std.fmt.allocPrint(alloc, banner_fmt, .{ version, version }));
+    try out.appendSlice(alloc, try alloc.print(banner_fmt, .{ version, version }));
     try emitTable(&out, alloc, .xid_start, start);
     try out.appendSlice(alloc, "\n");
     try emitTable(&out, alloc, .xid_continue, cont);
@@ -148,8 +148,7 @@ pub fn main(init: std.process.Init) !void {
     const out_path = argv.next() orelse default_out_path;
 
     const text = std.Io.Dir.cwd().readFileAlloc(io, ucd_path, arena, .unlimited) catch {
-        try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(arena,
-            "gen-xid: could not read UCD file '{s}'\n" ++
+        try File.stderr().writeStreamingAll(io, try arena.print("gen-xid: could not read UCD file '{s}'\n" ++
             "  run scripts/fetch-ucd.sh first, or pass a path: zig build gen-xid -- <path>\n", .{ucd_path}));
         std.process.exit(1);
     };
@@ -163,8 +162,7 @@ pub fn main(init: std.process.Init) !void {
     const rendered = try emit(arena, version, start, cont);
 
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = out_path, .data = rendered });
-    try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(arena,
-        "gen-xid: wrote {s} (Unicode {s}: {d} start ranges, {d} continue ranges)\n", .{ out_path, version, start.len, cont.len }));
+    try File.stderr().writeStreamingAll(io, try arena.print("gen-xid: wrote {s} (Unicode {s}: {d} start ranges, {d} continue ranges)\n", .{ out_path, version, start.len, cont.len }));
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +217,7 @@ test "emit: byte-exact data-file format" {
         arena.allocator(),
         "16.0.0",
         &.{.{ .lo = 0xAA, .hi = 0xAA }},
-        &.{.{ .lo = 0xAA, .hi = 0xAA }, .{ .lo = 0x1D7CE, .hi = 0x1D7FF }},
+        &.{ .{ .lo = 0xAA, .hi = 0xAA }, .{ .lo = 0x1D7CE, .hi = 0x1D7FF } },
     );
     try testing.expect(std.mem.indexOf(u8, out, "pub const unicode_version = \"16.0.0\";") != null);
     try testing.expect(std.mem.indexOf(u8, out, "pub const xid_start_ranges: [1][2]u32 = .{\n") != null);

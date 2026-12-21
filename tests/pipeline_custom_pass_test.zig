@@ -67,11 +67,10 @@ test "Pipeline.custom: pre-DCE marker pins extra symbols and print honors it" {
 
     var state = Pipeline.State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize,        .parse,                .mark_api_facing,
-        .{ .custom = .{ .ctx = &observer, .run = PinByNamePrefix.run } },
-        .dce,             .compute_usage,        .build_reserved_names,
-        .init_source_map, .build_renamer,        .print,
-        .finalize_source_map,
+        .tokenize,                                                        .parse,               .mark_api_facing,
+        .{ .custom = .{ .ctx = &observer, .run = PinByNamePrefix.run } }, .dce,                 .compute_usage,
+        .build_reserved_names,                                            .init_source_map,     .build_renamer,
+        .print,                                                           .finalize_source_map,
     }, .{
         .minify_identifiers = true,
         .minify_whitespace = true,
@@ -125,10 +124,11 @@ test "Pipeline.custom: ordering — early pass sees module but not later state" 
 
     var state = Pipeline.State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize, .parse,
-        .{ .custom = .{ .ctx = &observer, .run = PreMarkObserver.run } },
-        .mark_api_facing, .dce, .compute_usage, .build_reserved_names,
-        .build_renamer,   .print,
+        .tokenize,                                                        .parse,
+        .{ .custom = .{ .ctx = &observer, .run = PreMarkObserver.run } }, .mark_api_facing,
+        .dce,                                                             .compute_usage,
+        .build_reserved_names,                                            .build_renamer,
+        .print,
     }, .{});
 
     try std.testing.expect(observer.saw_module);
@@ -172,10 +172,9 @@ test "Pipeline.custom: multiple custom passes run in order with cumulative state
 
     var state = Pipeline.State.init(a, source);
     try Pipeline.run(&state, &.{
-        .tokenize, .parse, .mark_api_facing,
-        .{ .custom = .{ .ctx = &first, .run = StageRecorder.run } },
-        .dce, .compute_usage, .build_reserved_names, .build_renamer,
-        .{ .custom = .{ .ctx = &second, .run = StageRecorder.run } },
+        .tokenize,                                                   .parse,         .mark_api_facing,
+        .{ .custom = .{ .ctx = &first, .run = StageRecorder.run } }, .dce,           .compute_usage,
+        .build_reserved_names,                                       .build_renamer, .{ .custom = .{ .ctx = &second, .run = StageRecorder.run } },
         .print,
     }, .{});
 
@@ -257,13 +256,13 @@ test "Pipeline.custom: scope-local print derives reserved names when the pass is
     // Same shader and options; only `.build_reserved_names` is missing.
     var without = Pipeline.State.init(a, source);
     try Pipeline.run(&without, &.{
-        .tokenize, .parse, .mark_api_facing, .dce, .compute_usage,
+        .tokenize,      .parse, .mark_api_facing, .dce, .compute_usage,
         .build_renamer, .print,
     }, options);
 
     var with = Pipeline.State.init(a, source);
     try Pipeline.run(&with, &.{
-        .tokenize, .parse, .mark_api_facing, .dce, .compute_usage,
+        .tokenize,             .parse,         .mark_api_facing, .dce, .compute_usage,
         .build_reserved_names, .build_renamer, .print,
     }, options);
 

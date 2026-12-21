@@ -43,7 +43,7 @@ pub fn appendDocumentHighlight(
     primitives.appendStr(buf, gpa, "{\"range\":");
     primitives.formatRange(buf, gpa, h.range);
     primitives.appendStr(buf, gpa, ",\"kind\":");
-    primitives.appendUint(buf, gpa, @intFromEnum(h.kind));
+    primitives.appendUint(buf, gpa, @backingInt(h.kind));
     buf.append(gpa, '}') catch {};
 }
 

@@ -186,7 +186,7 @@ pub const Marker = enum(u32) {
     _,
 
     fn eventIndex(self: Marker) u32 {
-        return @intFromEnum(self);
+        return @backingInt(self);
     }
 };
 
@@ -214,7 +214,7 @@ pub const Builder = struct {
         const idx: u32 = @intCast(self.events.items.len);
         try self.events.append(self.gpa, .{ .start = .{ .kind = .error_tree, .forward_parent = null } });
         self.open_count += 1;
-        return @enumFromInt(idx);
+        return @fromBackingInt(@intCast(idx));
     }
 
     /// Close the given marker's node with a final kind. Asserts the marker
@@ -244,7 +244,7 @@ pub const Builder = struct {
         try self.events.append(self.gpa, .{ .start = .{ .kind = .error_tree, .forward_parent = null } });
         self.events.items[m.eventIndex()].start.forward_parent = new_idx;
         self.open_count += 1;
-        return @enumFromInt(new_idx);
+        return @fromBackingInt(@intCast(new_idx));
     }
 
     /// Discard a marker without producing a node. Abandoned markers leave
@@ -347,7 +347,7 @@ pub const Builder = struct {
                             .kind = kind,
                             .start = span_start,
                             .end = span_start, // updated on close
-                            .parent = @enumFromInt(if (stack.items.len == 0) 0 else stack.items[stack.items.len - 1].node_idx),
+                            .parent = @fromBackingInt(@intCast(if (stack.items.len == 0) 0 else stack.items[stack.items.len - 1].node_idx)),
                             .first_child = 0,
                             .child_count = 0,
                         });
@@ -425,9 +425,9 @@ pub const Builder = struct {
                 },
                 .@"error" => |msg| {
                     const current_node_idx = if (stack.items.len > 0)
-                        @as(NodeIndex, @enumFromInt(stack.items[stack.items.len - 1].node_idx))
+                        @as(NodeIndex, @fromBackingInt(@intCast(stack.items[stack.items.len - 1].node_idx)))
                     else
-                        @as(NodeIndex, @enumFromInt(0));
+                        @as(NodeIndex, @fromBackingInt(@intCast(0)));
                     try errors.append(arena, .{ .node = current_node_idx, .message = msg });
                 },
             }
@@ -455,7 +455,7 @@ pub const NodeIndex = enum(u32) {
     _,
 
     pub fn raw(self: NodeIndex) u32 {
-        return @intFromEnum(self);
+        return @backingInt(self);
     }
 };
 
@@ -491,7 +491,7 @@ pub const Tree = struct {
 
         pub fn asNode(self: Element) ?NodeIndex {
             if (self.is_token) return null;
-            return @enumFromInt(self.index);
+            return @fromBackingInt(@intCast(self.index));
         }
 
         pub fn asToken(self: Element) ?u32 {
@@ -588,7 +588,7 @@ pub const Tree = struct {
         const start_idx = idx.raw();
         var i: u32 = start_idx;
         while (i < start_idx + subtree_size) : (i += 1) {
-            const n = self.getNode(@enumFromInt(i));
+            const n = self.getNode(@fromBackingInt(@intCast(i)));
             var c: u32 = 0;
             while (c < n.child_count) : (c += 1) {
                 const el = self.children[n.first_child + c];
@@ -796,7 +796,7 @@ pub fn spliceSubtree(
                 // Root of new_sub inherits the old anchor's parent.
                 old_parents[anchor_dfs_start]
             else
-                @enumFromInt(ns_parents[i].raw() + anchor_dfs_start);
+                @fromBackingInt(@intCast(ns_parents[i].raw() + anchor_dfs_start));
             // new_sub's children live at offset anchor_cr.start in the
             // spliced table.
             const new_first_child: u32 = ns_first_children[i] + anchor_cr.start;
@@ -843,7 +843,7 @@ pub fn spliceSubtree(
                 .kind = old_kinds[i],
                 .start = new_start,
                 .end = new_end,
-                .parent = @enumFromInt(new_parent_raw),
+                .parent = @fromBackingInt(@intCast(new_parent_raw)),
                 .first_child = new_first_child,
                 .child_count = old_child_counts[i],
             });
@@ -869,7 +869,7 @@ pub fn spliceSubtree(
             const n = e.node.raw();
             if (n >= anchor_dfs_start and n < anchor_dfs_end) continue;
             const new_raw = if (n < anchor_dfs_start) n else @as(u32, @intCast(@as(i64, n) + delta_nodes));
-            errors_buf[w] = .{ .node = @enumFromInt(new_raw), .message = e.message };
+            errors_buf[w] = .{ .node = @fromBackingInt(@intCast(new_raw)), .message = e.message };
             w += 1;
         }
     }

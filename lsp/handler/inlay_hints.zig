@@ -401,9 +401,9 @@ pub fn formatMinifyLabel(
     const delta_str = formatSize(&delta_buf, delta_abs);
 
     return switch (format) {
-        .delta => std.fmt.allocPrint(arena, "{c}{s}", .{ delta_sign, delta_str }),
+        .delta => arena.print("{c}{s}", .{ delta_sign, delta_str }),
         .bytes => arena.dupe(u8, bytes_str),
-        .both => std.fmt.allocPrint(arena, "{s} ({c}{s})", .{ bytes_str, delta_sign, delta_str }),
+        .both => arena.print("{s} ({c}{s})", .{ bytes_str, delta_sign, delta_str }),
     };
 }
 

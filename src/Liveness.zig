@@ -16,10 +16,10 @@ const Ast = @import("Ast.zig");
 
 const Liveness = @This();
 
-bits: std.DynamicBitSetUnmanaged,
+bits: std.bit_set.Dynamic,
 
 pub fn init(arena: Allocator, n_symbols: usize) !Liveness {
-    return .{ .bits = try std.DynamicBitSetUnmanaged.initEmpty(arena, n_symbols) };
+    return .{ .bits = try std.bit_set.Dynamic.initEmpty(arena, n_symbols) };
 }
 
 /// Mark `sym_idx` live. Silent no-op on out-of-range indices.
@@ -50,7 +50,6 @@ pub fn countLive(self: Liveness) u32 {
 pub fn countDead(self: Liveness) u32 {
     return @intCast(self.bits.bit_length - self.bits.count());
 }
-
 
 // =========================================================================
 // Tests

@@ -663,7 +663,7 @@ test "collectExprRefs: ident expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var ident = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(5) };
+    var ident = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(5)) };
     try collectExprRefs(std.testing.allocator, .{ .ident = &ident }, &refs);
 
     try std.testing.expectEqual(@as(usize, 1), refs.items.len);
@@ -694,7 +694,7 @@ test "collectTypeRefs: ident type with ref" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var ident = Ast.IdentType{ .name = "MyStruct", .ref = @enumFromInt(3) };
+    var ident = Ast.IdentType{ .name = "MyStruct", .ref = @fromBackingInt(@intCast(3)) };
     try collectTypeRefs(std.testing.allocator, .{ .ident = &ident }, &refs);
 
     try std.testing.expectEqual(@as(usize, 1), refs.items.len);
@@ -717,7 +717,7 @@ test "collectTypeRefs: array with struct element" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var elem_ident = Ast.IdentType{ .name = "Particle", .ref = @enumFromInt(7) };
+    var elem_ident = Ast.IdentType{ .name = "Particle", .ref = @fromBackingInt(@intCast(7)) };
     var arr = Ast.ArrayType{ .elem_type = .{ .ident = &elem_ident } };
     try collectTypeRefs(std.testing.allocator, .{ .array = &arr }, &refs);
 
@@ -743,8 +743,8 @@ test "collectExprRefs: binary expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var left = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
-    var right = Ast.IdentExpr{ .name = "b", .ref = @enumFromInt(2) };
+    var left = Ast.IdentExpr{ .name = "a", .ref = @fromBackingInt(@intCast(1)) };
+    var right = Ast.IdentExpr{ .name = "b", .ref = @fromBackingInt(@intCast(2)) };
     var bin = Ast.BinaryExpr{ .op = .add, .left = .{ .ident = &left }, .right = .{ .ident = &right } };
     try collectExprRefs(std.testing.allocator, .{ .binary = &bin }, &refs);
 
@@ -755,7 +755,7 @@ test "collectExprRefs: unary expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var operand = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
+    var operand = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(1)) };
     var un = Ast.UnaryExpr{ .op = .neg, .operand = .{ .ident = &operand } };
     try collectExprRefs(std.testing.allocator, .{ .unary = &un }, &refs);
 
@@ -766,11 +766,11 @@ test "collectExprRefs: call expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var func_id = Ast.IdentExpr{ .name = "f", .ref = @enumFromInt(0) };
-    var arg1 = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
-    var arg2 = Ast.IdentExpr{ .name = "b", .ref = @enumFromInt(2) };
+    var func_id = Ast.IdentExpr{ .name = "f", .ref = @fromBackingInt(@intCast(0)) };
+    var arg1 = Ast.IdentExpr{ .name = "a", .ref = @fromBackingInt(@intCast(1)) };
+    var arg2 = Ast.IdentExpr{ .name = "b", .ref = @fromBackingInt(@intCast(2)) };
     var args_buf = [_]Ast.Expr{ .{ .ident = &arg1 }, .{ .ident = &arg2 } };
-    var call = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 2 , .pointer_stability = .{} } };
+    var call = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 2, .pointer_stability = .{} } };
     try collectExprRefs(std.testing.allocator, .{ .call = &call }, &refs);
 
     try std.testing.expectEqual(@as(usize, 3), refs.items.len);
@@ -780,8 +780,8 @@ test "collectExprRefs: index expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var base = Ast.IdentExpr{ .name = "arr", .ref = @enumFromInt(1) };
-    var idx = Ast.IdentExpr{ .name = "i", .ref = @enumFromInt(2) };
+    var base = Ast.IdentExpr{ .name = "arr", .ref = @fromBackingInt(@intCast(1)) };
+    var idx = Ast.IdentExpr{ .name = "i", .ref = @fromBackingInt(@intCast(2)) };
     var index_expr = Ast.IndexExpr{ .base = .{ .ident = &base }, .idx = .{ .ident = &idx } };
     try collectExprRefs(std.testing.allocator, .{ .index = &index_expr }, &refs);
 
@@ -792,7 +792,7 @@ test "collectExprRefs: member expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var base = Ast.IdentExpr{ .name = "s", .ref = @enumFromInt(1) };
+    var base = Ast.IdentExpr{ .name = "s", .ref = @fromBackingInt(@intCast(1)) };
     var mem = Ast.MemberExpr{ .base = .{ .ident = &base }, .member_name = "x" };
     try collectExprRefs(std.testing.allocator, .{ .member = &mem }, &refs);
 
@@ -803,7 +803,7 @@ test "collectExprRefs: paren expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var inner = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
+    var inner = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(1)) };
     var paren = Ast.ParenExpr{ .expr = .{ .ident = &inner } };
     try collectExprRefs(std.testing.allocator, .{ .paren = &paren }, &refs);
 
@@ -828,7 +828,7 @@ test "collectTypeRefs: mat type with elem" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var elem = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(1) };
+    var elem = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(1)) };
     var mat = Ast.MatType{ .cols = 4, .rows = 4, .elem_type = .{ .ident = &elem } };
     try collectTypeRefs(std.testing.allocator, .{ .mat = &mat }, &refs);
 
@@ -839,7 +839,7 @@ test "collectTypeRefs: ptr type" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var elem = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(1) };
+    var elem = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(1)) };
     var ptr_type = Ast.PtrType{ .address_space = .function, .elem_type = .{ .ident = &elem } };
     try collectTypeRefs(std.testing.allocator, .{ .ptr = &ptr_type }, &refs);
 
@@ -861,7 +861,7 @@ test "collectTypeRefs: texture type with sampled type" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var sampled = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(1) };
+    var sampled = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(1)) };
     var tex = Ast.TextureType{ .kind = .sampled, .dimension = .@"2d", .sampled_type = .{ .ident = &sampled } };
     try collectTypeRefs(std.testing.allocator, .{ .texture = &tex }, &refs);
 
@@ -872,8 +872,8 @@ test "collectTypeRefs: array with size expr" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var elem = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(1) };
-    var size_expr = Ast.IdentExpr{ .name = "N", .ref = @enumFromInt(2) };
+    var elem = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(1)) };
+    var size_expr = Ast.IdentExpr{ .name = "N", .ref = @fromBackingInt(@intCast(2)) };
     var arr = Ast.ArrayType{ .elem_type = .{ .ident = &elem }, .size = .{ .ident = &size_expr } };
     try collectTypeRefs(std.testing.allocator, .{ .array = &arr }, &refs);
 
@@ -888,7 +888,7 @@ test "collectStmtRefs: return stmt with value" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var value = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
+    var value = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(1)) };
     var ret = Ast.ReturnStmt{ .value = .{ .ident = &value } };
     try collectStmtRefs(std.testing.allocator, .{ .@"return" = &ret }, &refs);
 
@@ -899,8 +899,8 @@ test "collectStmtRefs: assign stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var left = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(0) };
-    var right = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(1) };
+    var left = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(0)) };
+    var right = Ast.IdentExpr{ .name = "y", .ref = @fromBackingInt(@intCast(1)) };
     var assign = Ast.AssignStmt{ .op = .simple, .left = .{ .ident = &left }, .right = .{ .ident = &right } };
     try collectStmtRefs(std.testing.allocator, .{ .assign = &assign }, &refs);
 
@@ -911,7 +911,7 @@ test "collectStmtRefs: incr_decr stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var expr = Ast.IdentExpr{ .name = "i", .ref = @enumFromInt(0) };
+    var expr = Ast.IdentExpr{ .name = "i", .ref = @fromBackingInt(@intCast(0)) };
     var incr = Ast.IncrDecrStmt{ .expr = .{ .ident = &expr }, .increment = true };
     try collectStmtRefs(std.testing.allocator, .{ .incr_decr = &incr }, &refs);
 
@@ -922,10 +922,10 @@ test "collectStmtRefs: call stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var func_id = Ast.IdentExpr{ .name = "f", .ref = @enumFromInt(0) };
-    var arg = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
+    var func_id = Ast.IdentExpr{ .name = "f", .ref = @fromBackingInt(@intCast(0)) };
+    var arg = Ast.IdentExpr{ .name = "a", .ref = @fromBackingInt(@intCast(1)) };
     var args_buf = [_]Ast.Expr{.{ .ident = &arg }};
-    var call_expr = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 1 , .pointer_stability = .{} } };
+    var call_expr = Ast.CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &args_buf, .capacity = 1, .pointer_stability = .{} } };
     var call_stmt = Ast.CallStmt{ .call = &call_expr };
     try collectStmtRefs(std.testing.allocator, .{ .call = &call_stmt }, &refs);
 
@@ -936,7 +936,7 @@ test "collectStmtRefs: break_if stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var cond = Ast.IdentExpr{ .name = "done", .ref = @enumFromInt(0) };
+    var cond = Ast.IdentExpr{ .name = "done", .ref = @fromBackingInt(@intCast(0)) };
     var break_if = Ast.BreakIfStmt{ .condition = .{ .ident = &cond } };
     try collectStmtRefs(std.testing.allocator, .{ .break_if = &break_if }, &refs);
 
@@ -968,10 +968,10 @@ test "collectStmtRefs: compound stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var value = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
+    var value = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(1)) };
     var ret = Ast.ReturnStmt{ .value = .{ .ident = &value } };
     var stmts_buf = [_]Ast.Stmt{.{ .@"return" = &ret }};
-    var compound = Ast.CompoundStmt{ .stmts = .{ .items = &stmts_buf, .capacity = 1 , .pointer_stability = .{} } };
+    var compound = Ast.CompoundStmt{ .stmts = .{ .items = &stmts_buf, .capacity = 1, .pointer_stability = .{} } };
     try collectStmtRefs(std.testing.allocator, .{ .compound = &compound }, &refs);
 
     try std.testing.expectEqual(@as(usize, 1), refs.items.len);
@@ -981,15 +981,15 @@ test "collectStmtRefs: if stmt with else" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var cond = Ast.IdentExpr{ .name = "c", .ref = @enumFromInt(0) };
-    var body_val = Ast.IdentExpr{ .name = "a", .ref = @enumFromInt(1) };
+    var cond = Ast.IdentExpr{ .name = "c", .ref = @fromBackingInt(@intCast(0)) };
+    var body_val = Ast.IdentExpr{ .name = "a", .ref = @fromBackingInt(@intCast(1)) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
-    var else_val = Ast.IdentExpr{ .name = "b", .ref = @enumFromInt(2) };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1, .pointer_stability = .{} } };
+    var else_val = Ast.IdentExpr{ .name = "b", .ref = @fromBackingInt(@intCast(2)) };
     var else_ret = Ast.ReturnStmt{ .value = .{ .ident = &else_val } };
     var else_stmts = [_]Ast.Stmt{.{ .@"return" = &else_ret }};
-    var else_body = Ast.CompoundStmt{ .stmts = .{ .items = &else_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var else_body = Ast.CompoundStmt{ .stmts = .{ .items = &else_stmts, .capacity = 1, .pointer_stability = .{} } };
     var if_stmt = Ast.IfStmt{
         .condition = .{ .ident = &cond },
         .body = &body,
@@ -1004,11 +1004,11 @@ test "collectStmtRefs: while stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var cond = Ast.IdentExpr{ .name = "c", .ref = @enumFromInt(0) };
-    var body_val = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(1) };
+    var cond = Ast.IdentExpr{ .name = "c", .ref = @fromBackingInt(@intCast(0)) };
+    var body_val = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(1)) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1, .pointer_stability = .{} } };
     var while_stmt = Ast.WhileStmt{ .condition = .{ .ident = &cond }, .body = &body };
     try collectStmtRefs(std.testing.allocator, .{ .@"while" = &while_stmt }, &refs);
 
@@ -1019,16 +1019,16 @@ test "collectStmtRefs: loop stmt with continuing" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var body_val = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(0) };
+    var body_val = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(0)) };
     var body_ret = Ast.ReturnStmt{ .value = .{ .ident = &body_val } };
     var body_stmts = [_]Ast.Stmt{.{ .@"return" = &body_ret }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1, .pointer_stability = .{} } };
 
-    var cont_func = Ast.IdentExpr{ .name = "update", .ref = @enumFromInt(1) };
+    var cont_func = Ast.IdentExpr{ .name = "update", .ref = @fromBackingInt(@intCast(1)) };
     var cont_call = Ast.CallExpr{ .func = .{ .ident = &cont_func }, .args = .empty };
     var cont_call_stmt = Ast.CallStmt{ .call = &cont_call };
     var cont_stmts = [_]Ast.Stmt{.{ .call = &cont_call_stmt }};
-    var continuing = Ast.CompoundStmt{ .stmts = .{ .items = &cont_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var continuing = Ast.CompoundStmt{ .stmts = .{ .items = &cont_stmts, .capacity = 1, .pointer_stability = .{} } };
 
     var loop_stmt = Ast.LoopStmt{ .body = &body, .continuing = &continuing };
     try collectStmtRefs(std.testing.allocator, .{ .loop = &loop_stmt }, &refs);
@@ -1040,20 +1040,20 @@ test "collectStmtRefs: switch stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var expr = Ast.IdentExpr{ .name = "x", .ref = @enumFromInt(0) };
-    var sel = Ast.IdentExpr{ .name = "A", .ref = @enumFromInt(1) };
-    var case_val = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(2) };
+    var expr = Ast.IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(0)) };
+    var sel = Ast.IdentExpr{ .name = "A", .ref = @fromBackingInt(@intCast(1)) };
+    var case_val = Ast.IdentExpr{ .name = "y", .ref = @fromBackingInt(@intCast(2)) };
     var case_ret = Ast.ReturnStmt{ .value = .{ .ident = &case_val } };
     var case_stmts = [_]Ast.Stmt{.{ .@"return" = &case_ret }};
-    var case_body = Ast.CompoundStmt{ .stmts = .{ .items = &case_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var case_body = Ast.CompoundStmt{ .stmts = .{ .items = &case_stmts, .capacity = 1, .pointer_stability = .{} } };
     var selectors_buf = [_]Ast.Expr{.{ .ident = &sel }};
     var cases_buf = [_]Ast.SwitchCase{.{
-        .selectors = .{ .items = &selectors_buf, .capacity = 1 , .pointer_stability = .{} },
+        .selectors = .{ .items = &selectors_buf, .capacity = 1, .pointer_stability = .{} },
         .body = &case_body,
     }};
     var switch_stmt = Ast.SwitchStmt{
         .expr = .{ .ident = &expr },
-        .cases = .{ .items = &cases_buf, .capacity = 1 , .pointer_stability = .{} },
+        .cases = .{ .items = &cases_buf, .capacity = 1, .pointer_stability = .{} },
     };
     try collectStmtRefs(std.testing.allocator, .{ .@"switch" = &switch_stmt }, &refs);
 
@@ -1064,18 +1064,18 @@ test "collectStmtRefs: for stmt" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var init_left = Ast.IdentExpr{ .name = "i", .ref = @enumFromInt(0) };
+    var init_left = Ast.IdentExpr{ .name = "i", .ref = @fromBackingInt(@intCast(0)) };
     var init_right = Ast.LiteralExpr{ .kind = .int_literal, .value = "0" };
     var init_stmt = Ast.AssignStmt{ .op = .simple, .left = .{ .ident = &init_left }, .right = .{ .literal = &init_right } };
 
-    var cond = Ast.IdentExpr{ .name = "n", .ref = @enumFromInt(1) };
+    var cond = Ast.IdentExpr{ .name = "n", .ref = @fromBackingInt(@intCast(1)) };
 
-    var update_expr = Ast.IdentExpr{ .name = "j", .ref = @enumFromInt(2) };
+    var update_expr = Ast.IdentExpr{ .name = "j", .ref = @fromBackingInt(@intCast(2)) };
     var update_stmt = Ast.IncrDecrStmt{ .expr = .{ .ident = &update_expr }, .increment = true };
 
     var brk = Ast.BreakStmt{};
     var body_stmts = [_]Ast.Stmt{.{ .@"break" = &brk }};
-    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1 , .pointer_stability = .{} } };
+    var body = Ast.CompoundStmt{ .stmts = .{ .items = &body_stmts, .capacity = 1, .pointer_stability = .{} } };
 
     var for_stmt = Ast.ForStmt{
         .init_stmt = .{ .assign = &init_stmt },
@@ -1096,8 +1096,8 @@ test "collectStmtRefs: decl stmt const" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var init_val = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(1) };
-    var const_decl = Ast.ConstDecl{ .name = @enumFromInt(0), .initializer = .{ .ident = &init_val } };
+    var init_val = Ast.IdentExpr{ .name = "y", .ref = @fromBackingInt(@intCast(1)) };
+    var const_decl = Ast.ConstDecl{ .name = @fromBackingInt(@intCast(0)), .initializer = .{ .ident = &init_val } };
     var decl_stmt = Ast.DeclStmt{ .decl = .{ .@"const" = &const_decl } };
     try collectStmtRefs(std.testing.allocator, .{ .decl = &decl_stmt }, &refs);
 
@@ -1108,8 +1108,8 @@ test "collectStmtRefs: decl stmt let" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var init_val = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(1) };
-    var let_decl = Ast.LetDecl{ .name = @enumFromInt(0), .initializer = .{ .ident = &init_val } };
+    var init_val = Ast.IdentExpr{ .name = "y", .ref = @fromBackingInt(@intCast(1)) };
+    var let_decl = Ast.LetDecl{ .name = @fromBackingInt(@intCast(0)), .initializer = .{ .ident = &init_val } };
     var decl_stmt = Ast.DeclStmt{ .decl = .{ .let = &let_decl } };
     try collectStmtRefs(std.testing.allocator, .{ .decl = &decl_stmt }, &refs);
 
@@ -1120,10 +1120,10 @@ test "collectStmtRefs: decl stmt var with type and init" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var init_val = Ast.IdentExpr{ .name = "y", .ref = @enumFromInt(1) };
-    var type_id = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(2) };
+    var init_val = Ast.IdentExpr{ .name = "y", .ref = @fromBackingInt(@intCast(1)) };
+    var type_id = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(2)) };
     var var_decl = Ast.VarDecl{
-        .name = @enumFromInt(0),
+        .name = @fromBackingInt(@intCast(0)),
         .attributes = .empty,
         .typ = .{ .ident = &type_id },
         .initializer = .{ .ident = &init_val },
@@ -1138,8 +1138,8 @@ test "collectStmtRefs: decl stmt var type only" {
     var refs: std.ArrayList(u32) = .empty;
     defer refs.deinit(std.testing.allocator);
 
-    var type_id = Ast.IdentType{ .name = "MyType", .ref = @enumFromInt(1) };
-    var var_decl = Ast.VarDecl{ .name = @enumFromInt(0), .attributes = .empty, .typ = .{ .ident = &type_id } };
+    var type_id = Ast.IdentType{ .name = "MyType", .ref = @fromBackingInt(@intCast(1)) };
+    var var_decl = Ast.VarDecl{ .name = @fromBackingInt(@intCast(0)), .attributes = .empty, .typ = .{ .ident = &type_id } };
     var decl_stmt = Ast.DeclStmt{ .decl = .{ .@"var" = &var_decl } };
     try collectStmtRefs(std.testing.allocator, .{ .decl = &decl_stmt }, &refs);
 
@@ -1317,13 +1317,13 @@ test "isDeclarationLive: let decl" {
     defer arena_inst.deinit();
     var liveness = try Liveness.init(arena_inst.allocator(), 1);
     liveness.markLive(0);
-    var let_decl = Ast.LetDecl{ .name = @enumFromInt(0) };
+    var let_decl = Ast.LetDecl{ .name = @fromBackingInt(@intCast(0)) };
     try std.testing.expect(isDeclarationLive(.{ .let = &let_decl }, liveness));
 }
 
 test "isDeclarationLive: out of bounds ref kept" {
     const empty_liveness: Liveness = .{ .bits = .{} };
-    var const_decl = Ast.ConstDecl{ .name = @enumFromInt(999) };
+    var const_decl = Ast.ConstDecl{ .name = @fromBackingInt(@intCast(999)) };
     try std.testing.expect(isDeclarationLive(.{ .@"const" = &const_decl }, empty_liveness));
 }
 

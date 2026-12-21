@@ -56,7 +56,7 @@ fn dump(label: []const u8, diags: []const Handler.LspDiagnostic) void {
     for (diags) |d| {
         std.debug.print(
             "  {d}:{d} [{s}] sev={d}: {s}\n",
-            .{ d.range.start.line, d.range.start.character, d.code, @intFromEnum(d.severity), d.message },
+            .{ d.range.start.line, d.range.start.character, d.code, @backingInt(d.severity), d.message },
         );
     }
 }

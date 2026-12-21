@@ -44,7 +44,7 @@ fn lookupSymbolByName(module: *const Ast.Module, name: []const u8) Ast.SymbolInd
         // one would point hover/definition/rename at a detached span.
         if (sym.flags.is_retired) continue;
         if (std.mem.eql(u8, sym.original_name, name)) {
-            return @enumFromInt(@as(u32, @intCast(idx)));
+            return @fromBackingInt(@intCast(@as(u32, @intCast(idx))));
         }
     }
     return .none;

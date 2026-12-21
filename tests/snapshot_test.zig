@@ -196,8 +196,7 @@ test "snapshot: parens preserved when source fights precedence" {
     // must keep the parentheses; a mis-precedence would drop or move them.
     try std.testing.expectEqualStrings(
         "const a=a-(b-c);const b=(a||b)&&c;const c=a*(b+c);const d=(a|b)==(c&d);",
-        try ws(arena.allocator(),
-            "const a = a - (b - c);\nconst b = (a || b) && c;\nconst c = a * (b + c);\nconst d = (a | b) == (c & d);\n"),
+        try ws(arena.allocator(), "const a = a - (b - c);\nconst b = (a || b) && c;\nconst c = a * (b + c);\nconst d = (a | b) == (c & d);\n"),
     );
 }
 

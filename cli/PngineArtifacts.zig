@@ -451,7 +451,7 @@ fn locate(
         .line = 1,
         .column = 1,
     };
-    const prefix = try std.fmt.allocPrint(alloc, "<inline:{s}>", .{part.name});
+    const prefix = try alloc.print("<inline:{s}>", .{part.name});
 
     var text = store.textForPart(origin) catch return .{
         .prefix = prefix,
@@ -481,7 +481,7 @@ fn usageFailureWithFmt(
     comptime format: []const u8,
     args: anytype,
 ) !Outcome {
-    const body = try std.fmt.allocPrint(alloc, format, args);
-    const diagnostics = try std.fmt.allocPrint(alloc, "error: {s}\n", .{body});
+    const body = try alloc.print(format, args);
+    const diagnostics = try alloc.print("error: {s}\n", .{body});
     return .{ .diagnostics = diagnostics, .exit_code = 2 };
 }

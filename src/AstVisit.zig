@@ -291,7 +291,7 @@ pub fn visitExpr(ctx: *Context, e: Ast.Expr) error{OutOfMemory}!Ast.Expr {
                                     }
                                 }
                             } else if (lookupSymbolAnyLoc(ctx, expr.name)) |ref| {
-                                const msg = try std.fmt.allocPrint(ctx.arena, "'{s}' is used before its declaration", .{expr.name});
+                                const msg = try ctx.arena.print("'{s}' is used before its declaration", .{expr.name});
                                 try ctx.errors.append(ctx.arena, .{ .message = msg, .pos = expr.loc, .code = "E0102" });
                                 expr.ref = ref;
                                 // was_counted stays false — the E0102

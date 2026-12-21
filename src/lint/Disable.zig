@@ -278,7 +278,7 @@ pub fn reportUnused(
     _ = source;
     for (directives.items) |d| {
         if (d.matched) continue;
-        const msg = try std.fmt.allocPrint(arena, "unused wgslender-disable directive", .{});
+        const msg = try arena.print("unused wgslender-disable directive", .{});
         try diags.append(arena, .{
             .severity = .warning,
             .code = Diagnostic.Code.lint_unused_disable_directive,

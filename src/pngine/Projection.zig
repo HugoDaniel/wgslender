@@ -597,8 +597,7 @@ pub const Report = struct {
     /// reached part whose text the Store cannot resolve.
     pub fn addAssemblyFailure(self: *Report, root: RootId, err: anyerror) !void {
         const program = self.store.program(root.program) orelse {
-            const message = try std.fmt.allocPrint(
-                self.gpa,
+            const message = try self.gpa.print(
                 "pngine module '<unknown>' cannot be assembled: {s}",
                 .{@errorName(err)},
             );
@@ -634,7 +633,7 @@ pub const Report = struct {
             const path = try joinCyclePath(self.gpa, failure.cycle.slice());
             defer self.gpa.free(path);
 
-            detail = try std.fmt.allocPrint(self.gpa, "import cycle '{s}'", .{path});
+            detail = try self.gpa.print("import cycle '{s}'", .{path});
             try appendRelated(self.gpa, &related, try self.rootRelated(root));
             for (failure.cycle.slice()) |name| {
                 const part_index = program.findFragment(name) orelse continue;
@@ -657,8 +656,7 @@ pub const Report = struct {
                 program.parts[at_index].name
             else
                 root_name;
-            detail = try std.fmt.allocPrint(
-                self.gpa,
+            detail = try self.gpa.print(
                 "unknown import '{s}' in fragment '{s}'",
                 .{ failure.unknown, at_name },
             );
@@ -699,14 +697,12 @@ pub const Report = struct {
             } else "";
 
             detail = if (file_path.len > 0)
-                try std.fmt.allocPrint(
-                    self.gpa,
+                try self.gpa.print(
                     "missing source for part '{s}' (file '{s}')",
                     .{ part_name, file_path },
                 )
             else
-                try std.fmt.allocPrint(
-                    self.gpa,
+                try self.gpa.print(
                     "missing source for part '{s}'",
                     .{part_name},
                 );
@@ -735,8 +731,7 @@ pub const Report = struct {
                 program.parts[at_index].name
             else
                 root_name;
-            detail = try std.fmt.allocPrint(
-                self.gpa,
+            detail = try self.gpa.print(
                 "import bound exceeded at part '{s}'",
                 .{at_name},
             );
@@ -755,12 +750,11 @@ pub const Report = struct {
                 );
             }
         } else {
-            detail = try std.fmt.allocPrint(self.gpa, "{s}", .{@errorName(err)});
+            detail = try self.gpa.print("{s}", .{@errorName(err)});
             try appendRelated(self.gpa, &related, try self.rootRelated(root));
         }
 
-        const message = try std.fmt.allocPrint(
-            self.gpa,
+        const message = try self.gpa.print(
             "pngine module '{s}' cannot be assembled: {s}",
             .{ root_name, detail.? },
         );
@@ -799,8 +793,7 @@ pub const Report = struct {
         if (root.index >= program.parts.len) return;
         const part = &program.parts[root.index];
 
-        const message = try std.fmt.allocPrint(
-            self.gpa,
+        const message = try self.gpa.print(
             "pngine pass '{s}' requires generated bindings; semantic validation is unavailable for this context",
             .{part.name},
         );
@@ -875,8 +868,7 @@ pub const Report = struct {
         const part = &program.parts[part_index];
         const root_part = if (root.index < program.parts.len) &program.parts[root.index] else part;
 
-        const message = try std.fmt.allocPrint(
-            self.gpa,
+        const message = try self.gpa.print(
             "fragment '{s}' requires '{s}', declared nowhere in pngine module '{s}'",
             .{ part.name, requirement.name, root_part.name },
         );
@@ -950,8 +942,7 @@ pub const Report = struct {
         if (self.dropped or self.incomplete_reason != null) {
             const reason = self.incomplete_reason orelse
                 "a diagnostic could not be projected to an author file";
-            const message = try std.fmt.allocPrint(
-                self.gpa,
+            const message = try self.gpa.print(
                 "pngine project context is incomplete: {s}; only local syntax is reported",
                 .{reason},
             );
@@ -1044,8 +1035,7 @@ pub const Report = struct {
 
         if (is_unresolved and finding.roots.items.len > 0) {
             const name = self.rootName(finding.roots.items[0]);
-            const rewritten = try std.fmt.allocPrint(
-                self.gpa,
+            const rewritten = try self.gpa.print(
                 "{s} — declared nowhere in pngine module '{s}'",
                 .{ finding.message, name orelse "?" },
             );
@@ -1088,7 +1078,7 @@ pub const Report = struct {
         if (part_index >= program.parts.len) return null;
         const doc = (try self.projectDoc(program_id)) orelse return null;
         _ = doc;
-        const message = try std.fmt.allocPrint(self.gpa, format, args);
+        const message = try self.gpa.print(format, args);
         return .{
             .target = .{ .project = .{ .program = program_id, .range = .{
                 .start = span.start,

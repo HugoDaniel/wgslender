@@ -136,8 +136,8 @@ fn expectCstMatchesOracle(got: *const Cst.Tree, oracle: *const Cst.Tree) !void {
         return error.CstNodeCountMismatch;
     }
     for (0..got.nodes.len) |i| {
-        const g = got.getNode(@enumFromInt(@as(u32, @intCast(i))));
-        const o = oracle.getNode(@enumFromInt(@as(u32, @intCast(i))));
+        const g = got.getNode(@fromBackingInt(@intCast(@as(u32, @intCast(i)))));
+        const o = oracle.getNode(@fromBackingInt(@intCast(@as(u32, @intCast(i)))));
         if (g.kind != o.kind or g.start != o.start or g.end != o.end or
             g.parent != o.parent or g.first_child != o.first_child or g.child_count != o.child_count)
         {
@@ -184,7 +184,7 @@ const Fp = struct {
     out: std.ArrayList(u8) = .empty,
 
     fn p(self: *Fp, comptime fmt: []const u8, args: anytype) !void {
-        const s = try std.fmt.allocPrint(gpa, fmt, args);
+        const s = try gpa.print(fmt, args);
         defer gpa.free(s);
         try self.out.appendSlice(gpa, s);
     }
@@ -407,10 +407,10 @@ fn dumpScopeTree(module: *const Ast.Module, scope: *const Ast.Scope, fp: *Fp, de
         // symbols and compare names/locations only — symbol indices shift
         // whenever tombstones precede fresh copies.
         if (!strict) {
-            if (module.symbols.items[@intFromEnum(e.value_ptr.ref)].flags.is_retired) continue;
+            if (module.symbols.items[@backingInt(e.value_ptr.ref)].flags.is_retired) continue;
             try fp.p("sm {s} loc={d}\n", .{ e.key_ptr.*, e.value_ptr.loc });
         } else {
-            try fp.p("sm {s} -> {d} loc={d}\n", .{ e.key_ptr.*, @intFromEnum(e.value_ptr.ref), e.value_ptr.loc });
+            try fp.p("sm {s} -> {d} loc={d}\n", .{ e.key_ptr.*, @backingInt(e.value_ptr.ref), e.value_ptr.loc });
         }
     }
     for (scope.children.items) |c| try dumpScopeTree(module, c, fp, depth + 1, strict);
@@ -1193,7 +1193,7 @@ test "arena growth is bounded across a long trivia session" {
         // Rotate the insert position across lines so every gap gets used.
         // `// x\n` is complete trivia: without the trailing newline the
         // comment would swallow the following declaration.
-        const needle = try std.fmt.allocPrint(gpa, "fn body_{d:0>3}", .{edits % 400});
+        const needle = try gpa.print("fn body_{d:0>3}", .{edits % 400});
         defer gpa.free(needle);
         const pos = std.mem.indexOf(u8, state.source, needle) orelse return error.NeedleLost;
         // Pre-edit capacity — must be read BEFORE the reparse: a

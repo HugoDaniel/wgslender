@@ -655,7 +655,7 @@ fn addDiagnostic(
     comptime format: []const u8,
     args: anytype,
 ) Allocator.Error!void {
-    const message = try std.fmt.allocPrint(gpa, format, args);
+    const message = try gpa.print(format, args);
     errdefer gpa.free(message);
     try list.append(gpa, .{
         .code = code,
@@ -675,7 +675,7 @@ fn singleDiagnostic(
 ) Allocator.Error!types.Result {
     const diagnostics = try gpa.alloc(types.Diagnostic, 1);
     errdefer gpa.free(diagnostics);
-    const message = try std.fmt.allocPrint(gpa, format, args);
+    const message = try gpa.print(format, args);
     diagnostics[0] = .{
         .code = code,
         .message = message,

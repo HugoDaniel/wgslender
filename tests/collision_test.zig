@@ -852,7 +852,7 @@ fn expectNoBaseNameCollisions(
         if (sym.kind == .member) continue;
         const index: u32 = @intCast(i);
         if (overrides.contains(index)) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(index);
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(index));
         const name = base.nameForSymbol(ref);
         if (name.len == 0) continue;
         if (override_names.get(name)) |owner| {

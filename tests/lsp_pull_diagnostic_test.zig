@@ -332,7 +332,7 @@ test "pull: items[] match publishDiagnostics items[] for the same source" {
         const pulled = pull_items.array.items[i];
         try std.testing.expectEqualStrings(d.message, pulled.object.get("message").?.string);
         try std.testing.expectEqualStrings(d.code, pulled.object.get("code").?.string);
-        try std.testing.expectEqual(@as(i64, @intFromEnum(d.severity)), pulled.object.get("severity").?.integer);
+        try std.testing.expectEqual(@as(i64, @backingInt(d.severity)), pulled.object.get("severity").?.integer);
         try std.testing.expectEqual(
             @as(i64, @intCast(d.range.start.line)),
             getPath(pulled, "range.start.line").?.integer,

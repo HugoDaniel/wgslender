@@ -125,7 +125,7 @@ const Corpus = struct {
     }
 
     fn uri(self: *Corpus, relative: []const u8) ![]const u8 {
-        return std.fmt.allocPrint(self.arena.allocator(), "file://{s}", .{try self.path(relative)});
+        return self.arena.allocator().print("file://{s}", .{try self.path(relative)});
     }
 
     fn read(self: *Corpus, relative: []const u8) ![]u8 {
@@ -385,8 +385,7 @@ test "demo: each of the four roots reports its own injected defect only" {
     // corpus file is written; the store's open-buffer layer is authoritative.
     for (demo_roots) |root| {
         const source = try corpus.read(root.file);
-        const injected = try std.fmt.allocPrint(
-            corpus.arena.allocator(),
+        const injected = try corpus.arena.allocator().print(
             "{s}\nfn {s}() -> f32 {{ return {s}; }}\n",
             .{ source, root.injected, root.missing },
         );

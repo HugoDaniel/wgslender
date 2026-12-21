@@ -153,7 +153,7 @@ pub fn checkReservedIdentifiers(v: *Validator) void {
         const has_double_underscore_prefix = name.len >= 2 and name[0] == '_' and name[1] == '_';
         if (!is_bare_underscore and !has_double_underscore_prefix) continue;
 
-        const sym_idx: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const sym_idx: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         const range = v.symbolRange(sym_idx);
         const msg = if (is_bare_underscore)
             "identifier '_' is reserved: it may only appear as the left-hand side of a phony assignment"
@@ -562,7 +562,7 @@ pub fn dfsFunctionCycle(v: *Validator, call_graph: *const std.AutoHashMapUnmanag
         const callee_color = color.get(callee) orelse 0;
         if (callee_color == 1) {
             // Gray → cycle found
-            const sym_idx: Ast.SymbolIndex = @enumFromInt(callee);
+            const sym_idx: Ast.SymbolIndex = @fromBackingInt(@intCast(callee));
             v.addErrorWithCodeR(v.symbolRange(sym_idx), Diagnostic.Code.recursive_function, v.fmtError("function '{s}' is recursive", .{v.symbolName(sym_idx)}));
         } else if (callee_color == 0) {
             // White → push new frame

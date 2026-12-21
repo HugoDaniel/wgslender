@@ -74,7 +74,7 @@ fn checkBuilderPinsEntryPointsAndBindings(gpa: std.mem.Allocator, src: [:0]const
     const policy = builder.build();
 
     for (module.symbols.items, 0..) |sym, i| {
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         if (sym.flags.is_entry_point or sym.flags.is_external_binding or
             sym.kind == .builtin or sym.kind == .override)
         {
@@ -135,7 +135,7 @@ test "retired symbols neither reserve nor receive rename names" {
     var fresh: ?Ast.SymbolIndex = null;
     for (state.module.symbols.items, 0..) |sym, i| {
         if (sym.kind != .let or !std.mem.eql(u8, sym.original_name, "keep")) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         if (sym.flags.is_retired) retired = ref else fresh = ref;
     }
     try std.testing.expect(retired != null);
@@ -183,8 +183,8 @@ test "retired symbols neither reserve nor receive rename names" {
 
     var uses = std.AutoHashMapUnmanaged(Ast.SymbolIndex, u32){};
     defer uses.deinit(arena);
-    try uses.put(arena, @as(Ast.SymbolIndex, @enumFromInt(0)), 5);
-    try uses.put(arena, @as(Ast.SymbolIndex, @enumFromInt(1)), 1);
+    try uses.put(arena, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(0))), 5);
+    try uses.put(arena, @as(Ast.SymbolIndex, @fromBackingInt(@intCast(1))), 1);
 
     renamer.accumulateSymbolUseCounts(&uses);
     // The retired count never reaches the canonical side-table.
@@ -197,12 +197,12 @@ test "retired symbols neither reserve nor receive rename names" {
     // Direct lookup on the tombstone is empty, not its original name.
     try std.testing.expectEqualStrings(
         "",
-        renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(0))),
+        renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(0)))),
     );
     // The active symbol gets the first name; the tombstone's `a` was not
     // reserved because it belongs only to a retired declaration.
     try std.testing.expectEqualStrings(
         "a",
-        renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @enumFromInt(1))),
+        renamer.renamer.nameForSymbol(@as(Ast.SymbolIndex, @fromBackingInt(@intCast(1)))),
     );
 }

@@ -189,10 +189,10 @@ test "Builder: markEntryPoints picks up is_entry_point" {
     builder.markEntryPoints(&module);
     const policy = builder.build();
 
-    try testing.expectEqual(Reason.entry_point, policy.reasonFor(@enumFromInt(0)));
-    try testing.expectEqual(Reason.none, policy.reasonFor(@enumFromInt(1)));
-    try testing.expect(policy.mustNotRename(@enumFromInt(0)));
-    try testing.expect(!policy.mustNotRename(@enumFromInt(1)));
+    try testing.expectEqual(Reason.entry_point, policy.reasonFor(@fromBackingInt(@intCast(0))));
+    try testing.expectEqual(Reason.none, policy.reasonFor(@fromBackingInt(@intCast(1))));
+    try testing.expect(policy.mustNotRename(@fromBackingInt(@intCast(0))));
+    try testing.expect(!policy.mustNotRename(@fromBackingInt(@intCast(1))));
 }
 
 test "Builder: markBuiltinsAndOverrides distinguishes kinds" {
@@ -209,9 +209,9 @@ test "Builder: markBuiltinsAndOverrides distinguishes kinds" {
     builder.markBuiltinsAndOverrides(&module);
     const policy = builder.build();
 
-    try testing.expectEqual(Reason.builtin, policy.reasonFor(@enumFromInt(0)));
-    try testing.expectEqual(Reason.override_kind, policy.reasonFor(@enumFromInt(1)));
-    try testing.expectEqual(Reason.none, policy.reasonFor(@enumFromInt(2)));
+    try testing.expectEqual(Reason.builtin, policy.reasonFor(@fromBackingInt(@intCast(0))));
+    try testing.expectEqual(Reason.override_kind, policy.reasonFor(@fromBackingInt(@intCast(1))));
+    try testing.expectEqual(Reason.none, policy.reasonFor(@fromBackingInt(@intCast(2))));
 }
 
 test "Builder: markExternalBindings + markKeepNames" {
@@ -230,9 +230,9 @@ test "Builder: markExternalBindings + markKeepNames" {
     builder.markKeepNames(&module, &keep);
     const policy = builder.build();
 
-    try testing.expectEqual(Reason.external_binding, policy.reasonFor(@enumFromInt(0)));
-    try testing.expectEqual(Reason.keep_names, policy.reasonFor(@enumFromInt(1)));
-    try testing.expectEqual(Reason.none, policy.reasonFor(@enumFromInt(2)));
+    try testing.expectEqual(Reason.external_binding, policy.reasonFor(@fromBackingInt(@intCast(0))));
+    try testing.expectEqual(Reason.keep_names, policy.reasonFor(@fromBackingInt(@intCast(1))));
+    try testing.expectEqual(Reason.none, policy.reasonFor(@fromBackingInt(@intCast(2))));
 }
 
 test "Builder: first reason wins" {
@@ -250,8 +250,8 @@ test "Builder: first reason wins" {
     builder.markKeepNames(&module, &keep); // would-be keep_names — but entry_point wins
     const policy = builder.build();
 
-    try testing.expectEqual(Reason.entry_point, policy.reasonFor(@enumFromInt(0)));
-    try testing.expect(policy.mustNotRename(@enumFromInt(0)));
+    try testing.expectEqual(Reason.entry_point, policy.reasonFor(@fromBackingInt(@intCast(0))));
+    try testing.expect(policy.mustNotRename(@fromBackingInt(@intCast(0))));
 }
 
 test "mustNotRename: .none and out-of-range are silent false" {
@@ -259,5 +259,5 @@ test "mustNotRename: .none and out-of-range are silent false" {
     defer arena_inst.deinit();
     const policy = try RenamePolicy.init(arena_inst.allocator(), 2);
     try testing.expect(!policy.mustNotRename(.none));
-    try testing.expect(!policy.mustNotRename(@enumFromInt(99)));
+    try testing.expect(!policy.mustNotRename(@fromBackingInt(@intCast(99))));
 }

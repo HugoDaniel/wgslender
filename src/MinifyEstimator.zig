@@ -273,7 +273,7 @@ fn isRenameable(idx: u32, sym: *const Ast.Symbol, policy: *const RenamePolicy, o
     // A retired tombstone is not in the active module: it must not be
     // ranked (a stale use count would consume a slot) or printed.
     if (sym.flags.is_retired) return false;
-    if (policy.mustNotRename(@enumFromInt(idx))) return false;
+    if (policy.mustNotRename(@fromBackingInt(@intCast(idx)))) return false;
     if (sym.flags.is_entry_point) return false;
     if (sym.kind == .builtin or sym.kind == .override) return false;
     if (sym.flags.is_external_binding and !options.mangle_external_bindings) return false;
@@ -335,7 +335,7 @@ fn buildLengthRenamer(
     var ranked: std.ArrayList(RankedSym) = .empty;
     for (module.symbols.items, 0..) |*sym, i| {
         if (!isRenameable(@intCast(i), sym, policy, options)) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         const uses_delta = uses.get(ref) orelse 0;
         const pass2_count: u32 = if (i < use_counts.counts.len) use_counts.counts[i] else 0;
         const total_count = pass2_count + uses_delta;

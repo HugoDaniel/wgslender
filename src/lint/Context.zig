@@ -87,7 +87,7 @@ pub fn sourceSlice(self: *const Context, start: u32, end: u32) []const u8 {
 /// interpolated messages — the string lives as long as the diagnostic
 /// collection.
 pub fn fmt(self: *Context, comptime f: []const u8, args: anytype) Allocator.Error![]const u8 {
-    return std.fmt.allocPrint(self.arena, f, args);
+    return self.arena.print(f, args);
 }
 
 /// Return the symbol's reference count. Thin wrapper over

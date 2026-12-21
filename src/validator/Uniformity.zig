@@ -406,7 +406,7 @@ const UniformityAnalyzer = struct {
                         // A parse-recovered param can be nameless; a value
                         // nothing can read cannot make anything non-uniform.
                         if (!param.name.isValid()) continue;
-                        const desc = try std.fmt.allocPrint(ua.arena, "non-uniform builtin input '{s}'", .{ident.name});
+                        const desc = try ua.arena.print("non-uniform builtin input '{s}'", .{ident.name});
                         try ua.values.put(ua.arena, param.name.index(), .{
                             .non_uniform = .{ .loc = ua.symbolLoc(param.name), .desc = desc },
                         });
@@ -680,7 +680,7 @@ const UniformityAnalyzer = struct {
                 "workgroup variable"
             else
                 "storage buffer";
-            const desc = try std.fmt.allocPrint(ua.arena, "non-uniform read of {s} '{s}'", .{ kind_word, name });
+            const desc = try ua.arena.print("non-uniform read of {s} '{s}'", .{ kind_word, name });
             return .{ .non_uniform = .{ .loc = e.loc, .desc = desc } };
         }
         // 3. Module const / override / unresolved: uniform (§2.1 default).
@@ -902,7 +902,7 @@ const UniformityAnalyzer = struct {
             try infos.append(ua.arena, .{ .range = ua.diags.makeRange(src.loc, src.loc + 1), .message = src.desc });
         }
         if (chain) |root| {
-            const msg = try std.fmt.allocPrint(ua.arena, "non-uniform control flow reaches '{s}' here", .{root.name});
+            const msg = try ua.arena.print("non-uniform control flow reaches '{s}' here", .{root.name});
             try infos.append(ua.arena, .{ .range = ua.diags.makeRange(root.loc, root.loc + 1), .message = msg });
         }
         const related: []const Diagnostic.RelatedInfo = infos.items;

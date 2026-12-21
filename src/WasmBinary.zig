@@ -97,7 +97,7 @@ pub fn writeSleb128(buf: *std.ArrayList(u8), allocator: Allocator, value: i32) A
 fn writeSection(buf: *std.ArrayList(u8), allocator: Allocator, section_id: SectionId, content: []const u8) Allocator.Error!void {
     assert(content.len < std.math.maxInt(u32));
     const before = buf.items.len;
-    try buf.append(allocator, @intFromEnum(section_id));
+    try buf.append(allocator, @backingInt(section_id));
     try writeUleb128(buf, allocator, @intCast(content.len));
     try buf.appendSlice(allocator, content);
     assert(buf.items.len > before);
@@ -128,9 +128,9 @@ pub fn writeTypeSection(buf: *std.ArrayList(u8), allocator: Allocator, types: []
     for (types) |ft| {
         try content.append(allocator, 0x60); // func type marker
         try writeUleb128(&content, allocator, @intCast(ft.params.len));
-        for (ft.params) |p| try content.append(allocator, @intFromEnum(p));
+        for (ft.params) |p| try content.append(allocator, @backingInt(p));
         try writeUleb128(&content, allocator, @intCast(ft.results.len));
-        for (ft.results) |r| try content.append(allocator, @intFromEnum(r));
+        for (ft.results) |r| try content.append(allocator, @backingInt(r));
     }
     try writeSection(buf, allocator, .type_section, content.items);
 }
@@ -185,13 +185,13 @@ pub fn writeGlobalSection(buf: *std.ArrayList(u8), allocator: Allocator, globals
 
     try writeUleb128(&content, allocator, @intCast(globals.len));
     for (globals) |g| {
-        try content.append(allocator, @intFromEnum(g.val_type));
+        try content.append(allocator, @backingInt(g.val_type));
         try content.append(allocator, if (g.mutable) @as(u8, 0x01) else @as(u8, 0x00));
         try content.append(allocator, 0x41); // i32.const
         try writeSleb128(&content, allocator, g.init_value);
         try content.append(allocator, 0x0B); // end
     }
-    try buf.append(allocator, @intFromEnum(SectionId.global));
+    try buf.append(allocator, @backingInt(SectionId.global));
     try writeUleb128(buf, allocator, @intCast(content.items.len));
     try buf.appendSlice(allocator, content.items);
 }
@@ -211,7 +211,7 @@ pub fn writeExportSection(buf: *std.ArrayList(u8), allocator: Allocator, exports
     for (exports) |exp| {
         try writeUleb128(&content, allocator, @intCast(exp.name.len));
         try content.appendSlice(allocator, exp.name);
-        try content.append(allocator, @intFromEnum(exp.kind));
+        try content.append(allocator, @backingInt(exp.kind));
         try writeUleb128(&content, allocator, exp.index);
     }
     try writeSection(buf, allocator, .export_section, content.items);
@@ -358,7 +358,7 @@ pub fn parseSections(wasm_data: []const u8) []const ParsedSection {
 /// Find a section by ID in parsed sections.
 pub fn findSection(sections: []const ParsedSection, id: SectionId) ?ParsedSection {
     for (sections) |s| {
-        if (s.id == @intFromEnum(id)) return s;
+        if (s.id == @backingInt(id)) return s;
     }
     return null;
 }

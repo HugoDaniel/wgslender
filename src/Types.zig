@@ -320,7 +320,7 @@ pub const Vector = struct {
 
     pub fn string(self: *const Vector) []const u8 {
         if (self.width >= 2 and self.width <= 4) {
-            return string_table[self.width - 2][@intFromEnum(self.element.kind)];
+            return string_table[self.width - 2][@backingInt(self.element.kind)];
         }
         return "vec?<?>";
     }
@@ -371,7 +371,7 @@ pub const Matrix = struct {
 
     pub fn string(self: *const Matrix) []const u8 {
         if (self.cols >= 2 and self.cols <= 4 and self.rows >= 2 and self.rows <= 4) {
-            return string_table[self.cols - 2][self.rows - 2][@intFromEnum(self.element.kind)];
+            return string_table[self.cols - 2][self.rows - 2][@backingInt(self.element.kind)];
         }
         return "mat?x?<?>";
     }

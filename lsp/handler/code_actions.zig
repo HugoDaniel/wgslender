@@ -142,7 +142,7 @@ fn addLintFixAction(
     lf: WgslDiagnostic.QuickFixHint.LintFix,
 ) void {
     const title = if (diag.code.len > 0)
-        std.fmt.allocPrint(handler.gpa, "Apply autofix ({s})", .{diag.code}) catch return
+        handler.gpa.print("Apply autofix ({s})", .{diag.code}) catch return
     else
         handler.gpa.dupe(u8, "Apply autofix") catch return;
     const new_text = handler.gpa.dupe(u8, lf.text) catch {
@@ -180,7 +180,7 @@ fn addDidYouMeanAction(
     diag: LspDiagnostic,
     suggestion: []const u8,
 ) void {
-    const title = std.fmt.allocPrint(handler.gpa, "Replace with '{s}'", .{suggestion}) catch return;
+    const title = handler.gpa.print("Replace with '{s}'", .{suggestion}) catch return;
     const new_text = handler.gpa.dupe(u8, suggestion) catch {
         handler.gpa.free(title);
         return;
@@ -212,8 +212,8 @@ fn addDuplicateLocationAction(
     loc_val: u32,
 ) void {
     const new_val = loc_val + 1;
-    const title = std.fmt.allocPrint(handler.gpa, "Change to @location({d})", .{new_val}) catch return;
-    const new_text = std.fmt.allocPrint(handler.gpa, "@location({d})", .{new_val}) catch {
+    const title = handler.gpa.print("Change to @location({d})", .{new_val}) catch return;
+    const new_text = handler.gpa.print("@location({d})", .{new_val}) catch {
         handler.gpa.free(title);
         return;
     };
@@ -273,7 +273,7 @@ fn addVertexMissingPositionActions(
             };
         },
         .struct_body => |sb| {
-            const title = std.fmt.allocPrint(handler.gpa, "Add @builtin(position) member to '{s}'", .{sb.name}) catch return;
+            const title = handler.gpa.print("Add @builtin(position) member to '{s}'", .{sb.name}) catch return;
             const new_text = handler.gpa.dupe(u8, "@builtin(position) position: vec4f, ") catch {
                 handler.gpa.free(title);
                 return;
@@ -318,8 +318,8 @@ fn addCastAction(
     if (end_off <= start_off) return;
     const orig = source[start_off..end_off];
 
-    const title = std.fmt.allocPrint(handler.gpa, "Cast to '{s}'", .{tm.expected}) catch return;
-    const new_text = std.fmt.allocPrint(handler.gpa, "{s}({s})", .{ tm.expected, orig }) catch {
+    const title = handler.gpa.print("Cast to '{s}'", .{tm.expected}) catch return;
+    const new_text = handler.gpa.print("{s}({s})", .{ tm.expected, orig }) catch {
         handler.gpa.free(title);
         return;
     };
@@ -349,7 +349,7 @@ fn addUnusedSymbolActions(
     name: []const u8,
 ) void {
     // Primary: delete the whole declaration line.
-    const title = std.fmt.allocPrint(handler.gpa, "Remove unused '{s}'", .{name}) catch return;
+    const title = handler.gpa.print("Remove unused '{s}'", .{name}) catch return;
     const edit = handler.gpa.alloc(LspTextEdit, 1) catch {
         handler.gpa.free(title);
         return;
@@ -376,8 +376,8 @@ fn addUnusedSymbolActions(
     // the declaration). Skip names that already start with `_` to avoid
     // double-underscore.
     if (name.len == 0 or name[0] == '_') return;
-    const rename_title = std.fmt.allocPrint(handler.gpa, "Rename to '_{s}'", .{name}) catch return;
-    const rename_new_text = std.fmt.allocPrint(handler.gpa, "_{s}", .{name}) catch {
+    const rename_title = handler.gpa.print("Rename to '_{s}'", .{name}) catch return;
+    const rename_new_text = handler.gpa.print("_{s}", .{name}) catch {
         handler.gpa.free(rename_title);
         return;
     };
@@ -406,8 +406,8 @@ fn addFeatureNotEnabledAction(
     diag: LspDiagnostic,
     feature: []const u8,
 ) void {
-    const title = std.fmt.allocPrint(handler.gpa, "Add 'enable {s};'", .{feature}) catch return;
-    const new_text = std.fmt.allocPrint(handler.gpa, "enable {s};\n", .{feature}) catch {
+    const title = handler.gpa.print("Add 'enable {s};'", .{feature}) catch return;
+    const new_text = handler.gpa.print("enable {s};\n", .{feature}) catch {
         handler.gpa.free(title);
         return;
     };

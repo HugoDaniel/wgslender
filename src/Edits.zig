@@ -781,9 +781,9 @@ fn formatWorkgroupSizeArgs(gpa: Allocator, xyz: [3]u32) Allocator.Error![]const 
     // Collapse trailing 1s: [x,1,1]→"x", [x,y,1]→"x, y", else "x, y, z".
     const keep: usize = if (xyz[2] != 1) 3 else if (xyz[1] != 1) 2 else 1;
     return switch (keep) {
-        1 => try std.fmt.allocPrint(gpa, "{d}", .{xyz[0]}),
-        2 => try std.fmt.allocPrint(gpa, "{d}, {d}", .{ xyz[0], xyz[1] }),
-        else => try std.fmt.allocPrint(gpa, "{d}, {d}, {d}", .{ xyz[0], xyz[1], xyz[2] }),
+        1 => try gpa.print("{d}", .{xyz[0]}),
+        2 => try gpa.print("{d}, {d}", .{ xyz[0], xyz[1] }),
+        else => try gpa.print("{d}, {d}, {d}", .{ xyz[0], xyz[1], xyz[2] }),
     };
 }
 

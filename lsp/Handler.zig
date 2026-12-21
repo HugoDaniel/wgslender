@@ -525,8 +525,7 @@ pub fn currentResultId(
     if (comptime pngine_support) {
         if (self.pngine_store) |store| {
             if (try store.hasMembershipsFor(uri)) {
-                return try std.fmt.allocPrint(
-                    allocator,
+                return try allocator.print(
                     "d{d}:c{d}:p{d}:g{d}",
                     .{
                         p.module_version,
@@ -540,7 +539,7 @@ pub fn currentResultId(
     }
     // Content version + settings generation: the standalone pull report
     // depends on both, so the id must change when either does.
-    return try std.fmt.allocPrint(allocator, "{d}", .{p.module_version +% self.config_generation});
+    return try allocator.print("{d}", .{p.module_version +% self.config_generation});
 }
 
 /// True when `uri` is named by at least one valid pngine program part.

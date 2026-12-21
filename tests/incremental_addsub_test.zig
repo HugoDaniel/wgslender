@@ -367,7 +367,7 @@ fn replaceBytes(
     const pos: u32 = @intCast(std.mem.indexOf(u8, src, needle).?);
     const end: u32 = pos + @as(u32, @intCast(needle.len));
     // Build the expected new source.
-    const new_src = try std.fmt.allocPrint(gpa, "{s}{s}{s}", .{
+    const new_src = try gpa.print("{s}{s}{s}", .{
         src[0..pos], replacement, src[end..],
     });
     defer gpa.free(new_src);
@@ -529,7 +529,7 @@ fn collectScopeKindsInner(
     scope: *const Ast.Scope,
     out: *std.ArrayListUnmanaged(u8),
 ) !void {
-    try out.append(gpa, @intFromEnum(scope.kind));
+    try out.append(gpa, @backingInt(scope.kind));
     for (scope.children.items) |c| try collectScopeKindsInner(gpa, c, out);
     try out.append(gpa, 0xff); // end-of-children marker
 }

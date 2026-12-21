@@ -76,9 +76,9 @@ const Fixture = struct {
     fn addChain(self: *Fixture, prefix: []const u8, count: usize) ![]const u8 {
         const a = self.arena.allocator();
         const names = try a.alloc([]const u8, count);
-        for (names, 0..) |*name, i| name.* = try std.fmt.allocPrint(a, "{s}{d}", .{ prefix, i });
+        for (names, 0..) |*name, i| name.* = try a.print("{s}{d}", .{ prefix, i });
         for (names, 0..) |name, i| {
-            const text = try std.fmt.allocPrint(a, "fn {s}() {{}}\n", .{name});
+            const text = try a.print("fn {s}() {{}}\n", .{name});
             if (i + 1 < count) {
                 const imports = try a.alloc([]const u8, 1);
                 imports[0] = names[i + 1];
@@ -94,8 +94,8 @@ const Fixture = struct {
         const a = self.arena.allocator();
         const names = try a.alloc([]const u8, count);
         for (names, 0..) |*name, i| {
-            name.* = try std.fmt.allocPrint(a, "s{d}", .{i});
-            const text = try std.fmt.allocPrint(a, "fn {s}() {{}}\n", .{name.*});
+            name.* = try a.print("s{d}", .{i});
+            const text = try a.print("fn {s}() {{}}\n", .{name.*});
             _ = try self.add(.wgsl, name.*, text, &.{});
         }
         return names;

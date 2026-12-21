@@ -85,7 +85,7 @@ test "increment / decrement / get round-trip" {
     const arena = arena_inst.allocator();
 
     var uc = try UseCounts.init(arena, 4);
-    const s2: Ast.SymbolIndex = @enumFromInt(2);
+    const s2: Ast.SymbolIndex = @fromBackingInt(@intCast(2));
 
     uc.increment(s2);
     uc.increment(s2);
@@ -114,7 +114,7 @@ test "increment / decrement / get: out-of-range index is a silent no-op" {
     const arena = arena_inst.allocator();
 
     var uc = try UseCounts.init(arena, 2);
-    const s10: Ast.SymbolIndex = @enumFromInt(10);
+    const s10: Ast.SymbolIndex = @fromBackingInt(@intCast(10));
     uc.increment(s10);
     uc.decrement(s10);
     try std.testing.expectEqual(@as(u32, 0), uc.get(s10));
@@ -127,7 +127,7 @@ test "decrement: saturating at zero" {
     const arena = arena_inst.allocator();
 
     var uc = try UseCounts.init(arena, 2);
-    const s0: Ast.SymbolIndex = @enumFromInt(0);
+    const s0: Ast.SymbolIndex = @fromBackingInt(@intCast(0));
     uc.decrement(s0);
     uc.decrement(s0);
     try std.testing.expectEqual(@as(u32, 0), uc.get(s0));
@@ -139,7 +139,7 @@ test "reset: zeros counts and bumps epoch" {
     const arena = arena_inst.allocator();
 
     var uc = try UseCounts.init(arena, 3);
-    const s1: Ast.SymbolIndex = @enumFromInt(1);
+    const s1: Ast.SymbolIndex = @fromBackingInt(@intCast(1));
     uc.increment(s1);
     uc.increment(s1);
     try std.testing.expectEqual(@as(u32, 2), uc.get(s1));

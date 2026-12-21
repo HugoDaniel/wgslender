@@ -773,7 +773,7 @@ test "LA20: compound_stmt edit preserves stable IDs of other top-level decls" {
                 continue;
             };
             const sid = (try wgslender.StableId.stableIdFor(a, module, sym)) orelse continue;
-            before[@intFromEnum(which)] = try std.testing.allocator.dupe(u8, sid.bytes);
+            before[@backingInt(which)] = try std.testing.allocator.dupe(u8, sid.bytes);
         }
     }
 
@@ -815,8 +815,8 @@ test "LA20: compound_stmt edit preserves stable IDs of other top-level decls" {
             continue;
         };
         const sid = (try wgslender.StableId.stableIdFor(a, module2, sym)) orelse continue;
-        try std.testing.expectEqualStrings(before[@intFromEnum(which)].?, sid.bytes);
-        seen[@intFromEnum(which)] = true;
+        try std.testing.expectEqualStrings(before[@backingInt(which)].?, sid.bytes);
+        seen[@backingInt(which)] = true;
     }
     for (seen) |v| try std.testing.expect(v);
 

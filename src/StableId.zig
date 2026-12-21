@@ -732,7 +732,7 @@ test "StableId: local in function body" {
     var x_sym: Ast.SymbolIndex = .none;
     for (module.symbols.items, 0..) |s, i| {
         if (s.kind == .let and std.mem.eql(u8, s.original_name, "x")) {
-            x_sym = @enumFromInt(@as(u32, @intCast(i)));
+            x_sym = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         }
     }
     try testing.expect(x_sym.isValid());
@@ -751,7 +751,7 @@ test "StableId: parameter" {
     var p_sym: Ast.SymbolIndex = .none;
     for (module.symbols.items, 0..) |s, i| {
         if (s.kind == .parameter and std.mem.eql(u8, s.original_name, "x")) {
-            p_sym = @enumFromInt(@as(u32, @intCast(i)));
+            p_sym = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         }
     }
     try testing.expect(p_sym.isValid());
@@ -779,7 +779,7 @@ test "StableId: sibling blocks shadow each other" {
     for (module.symbols.items, 0..) |s, i| {
         if (s.kind == .let and std.mem.eql(u8, s.original_name, "x")) {
             if (n < xs.len) {
-                xs[n] = @enumFromInt(@as(u32, @intCast(i)));
+                xs[n] = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
                 n += 1;
             }
         }
@@ -809,7 +809,7 @@ test "StableId: stale ID returns .none after reparse without that symbol" {
         const m = try parseForTest(a, src1);
         var x_sym: Ast.SymbolIndex = .none;
         for (m.symbols.items, 0..) |s, i| if (s.kind == .let and std.mem.eql(u8, s.original_name, "x")) {
-            x_sym = @enumFromInt(@as(u32, @intCast(i)));
+            x_sym = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         };
         const id = (try stableIdFor(a, m, x_sym)).?;
         id_bytes = try a.dupe(u8, id.bytes);

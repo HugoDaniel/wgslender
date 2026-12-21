@@ -78,8 +78,7 @@ test "stray tokens: a contiguous run collapses to a single diagnostic" {
     // Eight stray tokens in a row. Reporting each one would bury the real
     // signal under a cascade, which is the reason the recovery path stayed
     // silent in the first place.
-    const result = try wgslender.validateWithOptions(arena.allocator(),
-        "one two three four five six seven eight", .{});
+    const result = try wgslender.validateWithOptions(arena.allocator(), "one two three four five six seven eight", .{});
 
     var count: usize = 0;
     for (result.diagnostics.diagnostics.items) |d| {
@@ -164,8 +163,7 @@ test "stray tokens: an empty declaration ends a stray run" {
 
     // `;` is a real declaration, so the runs on either side of it are
     // distinct and each earns its own diagnostic.
-    const result = try wgslender.validateWithOptions(arena.allocator(),
-        "garbage ; more garbage", .{});
+    const result = try wgslender.validateWithOptions(arena.allocator(), "garbage ; more garbage", .{});
 
     var count: usize = 0;
     for (result.diagnostics.diagnostics.items) |d| {

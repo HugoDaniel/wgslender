@@ -1541,8 +1541,7 @@ test "C-FFI lint shape: per-rule options thread through api_json shim" {
         alloc,
         "fn f(a: i32, b: i32, c: i32) -> i32 { return a + b + c; }",
     );
-    const opts = try wgslender.api_json.parseLintConfig(
-        alloc,
+    const opts = try wgslender.api_json.parseLintConfig(alloc,
         \\{"rules":{"max-params":["warn",{"max":2}]}}
     );
     const r = try wgslender.api_json.lintToResult(alloc, source, opts);

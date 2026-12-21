@@ -1534,8 +1534,7 @@ test "callShapeToJson: golden JSON, nested calls and kinds" {
     const main_off = std.mem.indexOf(u8, source, "main").?;
     const outer = std.mem.indexOf(u8, source, "vec2f(1.0").?; // whole outer call
     const nested = std.mem.indexOf(u8, source, "inner(2.0").?;
-    const expected = try std.fmt.allocPrint(
-        alloc,
+    const expected = try alloc.print(
         "{{\"functions\":[" ++
             "{{\"name\":\"inner\",\"name_offset\":{d},\"stable_id\":\"v1:fn:inner\",\"calls\":[]}}," ++
             "{{\"name\":\"main\",\"name_offset\":{d},\"stable_id\":\"v1:fn:main\",\"calls\":[" ++
@@ -1591,8 +1590,7 @@ test "callShapeToJson: unicode identifier callee keeps byte-exact spans" {
     const source: [:0]const u8 = "fn Över(x: f32) -> f32 { return x; } fn main() { let y = Över(1.0); }";
     const call = std.mem.indexOf(u8, source, "Över(1.0").?;
     const json = try callShapeToJson(alloc, source, "main");
-    const expected = try std.fmt.allocPrint(
-        alloc,
+    const expected = try alloc.print(
         "{{\"functions\":[{{\"name\":\"main\",\"name_offset\":{d}," ++
             "\"stable_id\":\"v1:fn:main\",\"calls\":[{{\"kind\":\"user\"," ++
             "\"callee\":\"Över\",\"callee_span\":[{d},{d}],\"span\":[{d},{d}]," ++

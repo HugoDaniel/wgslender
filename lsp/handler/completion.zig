@@ -624,7 +624,7 @@ fn composedGeneralCompletion(handler: *Handler, contexts: []Handler.RequestConte
             if (sym.original_name.len == 0) continue;
 
             const symbol_index: u32 = @intCast(idx);
-            const sym_ref: Ast.SymbolIndex = @enumFromInt(idx);
+            const sym_ref: Ast.SymbolIndex = @fromBackingInt(@intCast(idx));
             const detail = if (analysis.symbol_types.get(symbol_index)) |t| t.string() else "";
             const label = sym.original_name;
 
@@ -841,7 +841,7 @@ fn generalCompletion(handler: *Handler, uri: []const u8, offset: u32, source: []
                 // Standalone AST offsets are expressed in the open document's
                 // own source; only functions carry completion documentation.
                 const documentation: []const u8 = if (kind == .function)
-                    try functionDocumentation(docs_gpa, module, source, @enumFromInt(idx))
+                    try functionDocumentation(docs_gpa, module, source, @fromBackingInt(@intCast(idx)))
                 else
                     "";
                 try items.append(handler.gpa, .{

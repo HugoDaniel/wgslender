@@ -179,7 +179,7 @@ pub fn stamped(alloc: Allocator, source: []const u8, site: Site, version: []cons
 /// Human-readable "which field in which file", for both this tool's errors
 /// and the drift test's failure output.
 pub fn describe(alloc: Allocator, site: Site) Allocator.Error![]u8 {
-    return std.fmt.allocPrint(alloc, "{s} ({s}, line starting `{s}`)", .{ site.path, site.what, site.anchor });
+    return alloc.print("{s} ({s}, line starting `{s}`)", .{ site.path, site.what, site.anchor });
 }
 
 pub fn main(init: std.process.Init) !void {
@@ -193,8 +193,7 @@ pub fn main(init: std.process.Init) !void {
     for (sites) |site| {
         const source = try cwd.readFileAlloc(io, site.path, arena, .unlimited);
         const current = valueIn(source, site) catch |e| {
-            try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(
-                arena,
+            try File.stderr().writeStreamingAll(io, try arena.print(
                 "gen-version: cannot locate the version in {s}: {t}\n" ++
                     "  the manifest's shape changed — fix the anchor in tools/gen_version.zig\n",
                 .{ try describe(arena, site), e },
@@ -208,15 +207,13 @@ pub fn main(init: std.process.Init) !void {
             .data = try stamped(arena, source, site, canonical),
         });
         stamps += 1;
-        try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(
-            arena,
+        try File.stderr().writeStreamingAll(io, try arena.print(
             "gen-version: {s} {s} -> {s}\n",
             .{ try describe(arena, site), current, canonical },
         ));
     }
 
-    try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(
-        arena,
+    try File.stderr().writeStreamingAll(io, try arena.print(
         "gen-version: {d} of {d} sites stamped to {s}\n",
         .{ stamps, sites.len, canonical },
     ));

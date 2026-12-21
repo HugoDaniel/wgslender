@@ -26,7 +26,7 @@ fn constInit(module: *const Ast.Module, name: []const u8) ?Ast.Expr {
         if (d != .@"const") continue;
         const sym_idx = d.@"const".name;
         if (sym_idx == .none) continue;
-        const sym = module.symbols.items[@intFromEnum(sym_idx)];
+        const sym = module.symbols.items[@backingInt(sym_idx)];
         if (!std.mem.eql(u8, sym.original_name, name)) continue;
         return d.@"const".initializer;
     }
@@ -290,8 +290,7 @@ test "minus split: minified output preserves the arithmetic" {
 
     // Re-parse the output and assert the value is still 3, not something the
     // printer flattened into `two----one` with a different grouping.
-    const round = try std.fmt.allocPrintSentinel(
-        alloc,
+    const round = try alloc.printSentinel(
         "{s}\nconst_assert(v == 3i);",
         .{result.code},
         0,

@@ -100,7 +100,7 @@ pub const SymbolIndex = enum(u32) {
     /// Returns the raw u32 index. Asserts `self != .none`.
     pub fn index(self: SymbolIndex) u32 {
         std.debug.assert(self != .none);
-        return @intFromEnum(self);
+        return @backingInt(self);
     }
 };
 
@@ -1935,11 +1935,11 @@ comptime {
 // =========================================================================
 
 test "SymbolIndex: none is max u32" {
-    try std.testing.expectEqual(@as(u32, std.math.maxInt(u32)), @intFromEnum(SymbolIndex.none));
+    try std.testing.expectEqual(@as(u32, std.math.maxInt(u32)), @backingInt(SymbolIndex.none));
 }
 
 test "SymbolIndex: valid index is accessible" {
-    const s: SymbolIndex = @enumFromInt(5);
+    const s: SymbolIndex = @fromBackingInt(@intCast(5));
     try std.testing.expect(s.isValid());
     try std.testing.expectEqual(@as(u32, 5), s.index());
 }
@@ -1997,10 +1997,10 @@ test "SymbolIndex: design avoids Go zero-value bug" {
     // In Go, Ref{0,0} passes IsValid() — the zero-value bug.
     // In Zig, SymbolIndex uses enum(u32) with none = maxInt(u32).
     // Index 0 IS valid (it's a real symbol index), and none is NOT valid.
-    const zero_idx: SymbolIndex = @enumFromInt(0);
+    const zero_idx: SymbolIndex = @fromBackingInt(@intCast(0));
     try std.testing.expect(zero_idx.isValid()); // 0 is a valid index
     try std.testing.expect(!SymbolIndex.none.isValid()); // none is not valid
-    try std.testing.expect(@intFromEnum(SymbolIndex.none) != 0); // none != 0
+    try std.testing.expect(@backingInt(SymbolIndex.none) != 0); // none != 0
 }
 
 // =========================================================================
@@ -2014,52 +2014,52 @@ test "isSymbolPure: returns false for invalid ref" {
 
 test "isSymbolPure: returns false for out-of-bounds ref" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .@"const", .flags = .{} }};
-    try std.testing.expect(!isSymbolPure(@enumFromInt(999), &symbols));
+    try std.testing.expect(!isSymbolPure(@fromBackingInt(@intCast(999)), &symbols));
 }
 
 test "isSymbolPure: returns true for const symbol" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .@"const", .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for let symbol" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .let, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for var symbol" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .@"var", .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for parameter symbol" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .parameter, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for function symbol" {
     const symbols = [_]Symbol{.{ .original_name = "f", .kind = .function, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for struct symbol" {
     const symbols = [_]Symbol{.{ .original_name = "S", .kind = .@"struct", .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for alias symbol" {
     const symbols = [_]Symbol{.{ .original_name = "T", .kind = .alias, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for member symbol" {
     const symbols = [_]Symbol{.{ .original_name = "field", .kind = .member, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "isSymbolPure: returns true for unbound symbol" {
     const symbols = [_]Symbol{.{ .original_name = "unknown", .kind = .unbound, .flags = .{} }};
-    try std.testing.expect(isSymbolPure(@enumFromInt(0), &symbols));
+    try std.testing.expect(isSymbolPure(@fromBackingInt(@intCast(0)), &symbols));
 }
 
 test "exprCanBeRemovedIfUnused: literal" {
@@ -2069,7 +2069,7 @@ test "exprCanBeRemovedIfUnused: literal" {
 
 test "exprCanBeRemovedIfUnused: ident with valid pure symbol" {
     const symbols = [_]Symbol{.{ .original_name = "x", .kind = .@"var", .flags = .{} }};
-    var id = IdentExpr{ .name = "x", .ref = @enumFromInt(0) };
+    var id = IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(0)) };
     try std.testing.expect(exprCanBeRemovedIfUnused(.{ .ident = &id }, &symbols));
 }
 
@@ -2079,7 +2079,7 @@ test "exprCanBeRemovedIfUnused: ident with invalid ref (builtin)" {
 }
 
 test "exprCanBeRemovedIfUnused: ident with flag set" {
-    var id = IdentExpr{ .name = "x", .ref = @enumFromInt(999), .flags = .{ .can_be_removed_if_unused = true } };
+    var id = IdentExpr{ .name = "x", .ref = @fromBackingInt(@intCast(999)), .flags = .{ .can_be_removed_if_unused = true } };
     try std.testing.expect(exprCanBeRemovedIfUnused(.{ .ident = &id }, &.{}));
 }
 
@@ -2103,7 +2103,7 @@ test "exprCanBeRemovedIfUnused: pure call with pure args" {
     call.args = .empty;
     // Manually build args list using a fixed buffer
     var arg_buf = [_]Expr{.{ .literal = &arg }};
-    call.args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} };
+    call.args = .{ .items = &arg_buf, .capacity = 1, .pointer_stability = .{} };
     try std.testing.expect(exprCanBeRemovedIfUnused(.{ .call = &call }, &.{}));
 }
 
@@ -2209,52 +2209,52 @@ test "stmtCanBeRemovedIfUnused: control flow" {
 
 test "declCanBeRemovedIfUnused: const with pure init" {
     var lit = LiteralExpr{ .kind = .int_literal, .value = "42" };
-    var decl = ConstDecl{ .name = @enumFromInt(0), .initializer = .{ .literal = &lit } };
+    var decl = ConstDecl{ .name = @fromBackingInt(@intCast(0)), .initializer = .{ .literal = &lit } };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .@"const" = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: const with impure init" {
     var func_id = IdentExpr{ .name = "impureFunc" };
     var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .empty };
-    var decl = ConstDecl{ .name = @enumFromInt(0), .initializer = .{ .call = &call } };
+    var decl = ConstDecl{ .name = @fromBackingInt(@intCast(0)), .initializer = .{ .call = &call } };
     try std.testing.expect(!declCanBeRemovedIfUnused(.{ .@"const" = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: let with pure init" {
     var lit = LiteralExpr{ .kind = .int_literal, .value = "1" };
-    var decl = LetDecl{ .name = @enumFromInt(0), .initializer = .{ .literal = &lit } };
+    var decl = LetDecl{ .name = @fromBackingInt(@intCast(0)), .initializer = .{ .literal = &lit } };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .let = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: var with no init" {
-    var decl = VarDecl{ .name = @enumFromInt(0), .attributes = .empty };
+    var decl = VarDecl{ .name = @fromBackingInt(@intCast(0)), .attributes = .empty };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .@"var" = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: var with pure init" {
     var lit = LiteralExpr{ .kind = .int_literal, .value = "5" };
-    var decl = VarDecl{ .name = @enumFromInt(0), .attributes = .empty, .initializer = .{ .literal = &lit } };
+    var decl = VarDecl{ .name = @fromBackingInt(@intCast(0)), .attributes = .empty, .initializer = .{ .literal = &lit } };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .@"var" = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: function" {
-    var decl = FunctionDecl{ .name = @enumFromInt(0), .attributes = .empty, .parameters = .empty, .return_attr = .empty };
+    var decl = FunctionDecl{ .name = @fromBackingInt(@intCast(0)), .attributes = .empty, .parameters = .empty, .return_attr = .empty };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .function = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: struct" {
-    var decl = StructDecl{ .name = @enumFromInt(0), .members = .empty };
+    var decl = StructDecl{ .name = @fromBackingInt(@intCast(0)), .members = .empty };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .@"struct" = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: alias" {
     var ident_type = IdentType{ .name = "f32" };
-    var decl = AliasDecl{ .name = @enumFromInt(0), .typ = .{ .ident = &ident_type } };
+    var decl = AliasDecl{ .name = @fromBackingInt(@intCast(0)), .typ = .{ .ident = &ident_type } };
     try std.testing.expect(declCanBeRemovedIfUnused(.{ .alias = &decl }, &.{}));
 }
 
 test "declCanBeRemovedIfUnused: override" {
-    var decl = OverrideDecl{ .name = @enumFromInt(0), .attributes = .empty };
+    var decl = OverrideDecl{ .name = @fromBackingInt(@intCast(0)), .attributes = .empty };
     try std.testing.expect(!declCanBeRemovedIfUnused(.{ .override = &decl }, &.{}));
 }
 
@@ -2273,7 +2273,7 @@ test "markExprPurity: literal sets both flags" {
 
 test "markExprPurity: ident with const symbol sets both flags" {
     const symbols = [_]Symbol{.{ .original_name = "MY_CONST", .kind = .@"const", .flags = .{} }};
-    var id = IdentExpr{ .name = "MY_CONST", .ref = @enumFromInt(0) };
+    var id = IdentExpr{ .name = "MY_CONST", .ref = @fromBackingInt(@intCast(0)) };
     markExprPurity(.{ .ident = &id }, &symbols);
     try std.testing.expect(id.flags.can_be_removed_if_unused);
     try std.testing.expect(id.flags.is_constant);
@@ -2281,7 +2281,7 @@ test "markExprPurity: ident with const symbol sets both flags" {
 
 test "markExprPurity: ident with var symbol sets removable only" {
     const symbols = [_]Symbol{.{ .original_name = "myVar", .kind = .@"var", .flags = .{} }};
-    var id = IdentExpr{ .name = "myVar", .ref = @enumFromInt(0) };
+    var id = IdentExpr{ .name = "myVar", .ref = @fromBackingInt(@intCast(0)) };
     markExprPurity(.{ .ident = &id }, &symbols);
     try std.testing.expect(id.flags.can_be_removed_if_unused);
     try std.testing.expect(!id.flags.is_constant);
@@ -2313,7 +2313,7 @@ test "markExprPurity: call to pure function with pure args" {
     var func_id = IdentExpr{ .name = "sin" };
     var arg = LiteralExpr{ .kind = .float_literal, .value = "1.0", .flags = .{ .can_be_removed_if_unused = true } };
     var arg_buf = [_]Expr{.{ .literal = &arg }};
-    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} } };
+    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1, .pointer_stability = .{} } };
     markExprPurity(.{ .call = &call }, &.{});
     try std.testing.expect(call.flags.from_pure_function);
     try std.testing.expect(call.flags.can_be_removed_if_unused);
@@ -2324,7 +2324,7 @@ test "markExprPurity: call to pure function with impure arg" {
     var impure_func = IdentExpr{ .name = "impureFunc" };
     var impure_call = CallExpr{ .func = .{ .ident = &impure_func }, .args = .empty };
     var arg_buf = [_]Expr{.{ .call = &impure_call }};
-    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1 , .pointer_stability = .{} } };
+    var call = CallExpr{ .func = .{ .ident = &func_id }, .args = .{ .items = &arg_buf, .capacity = 1, .pointer_stability = .{} } };
     markExprPurity(.{ .call = &call }, &.{});
     try std.testing.expect(call.flags.from_pure_function);
     try std.testing.expect(!call.flags.can_be_removed_if_unused);

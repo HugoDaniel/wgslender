@@ -77,8 +77,8 @@ fn collectMutationsStmt(ctx: *Context, stmt: Ast.Stmt, out: *MutatedSet) error{O
             try collectMutations(ctx, s.body, out);
             if (s.continuing) |cc| try collectMutations(ctx, cc, out);
         },
-        .assign => |s| if (lvalueRoot(s.left)) |ref| try out.put(ctx.arena, @intFromEnum(ref), {}),
-        .incr_decr => |s| if (lvalueRoot(s.expr)) |ref| try out.put(ctx.arena, @intFromEnum(ref), {}),
+        .assign => |s| if (lvalueRoot(s.left)) |ref| try out.put(ctx.arena, @backingInt(ref), {}),
+        .incr_decr => |s| if (lvalueRoot(s.expr)) |ref| try out.put(ctx.arena, @backingInt(ref), {}),
         .decl => |s| try collectMutationsDecl(ctx, s.decl, out),
         else => {},
     }
@@ -125,7 +125,7 @@ fn collectAddrsInExpr(ctx: *Context, root: Ast.Expr, out: *MutatedSet) error{Out
     while (stack.pop()) |e| switch (e) {
         .unary => |u| {
             if (u.op == .addr) {
-                if (lvalueRoot(u.operand)) |ref| try out.put(ctx.arena, @intFromEnum(ref), {});
+                if (lvalueRoot(u.operand)) |ref| try out.put(ctx.arena, @backingInt(ref), {});
             }
             try stack.append(ctx.arena, u.operand);
         },
@@ -202,7 +202,7 @@ fn flagVarDecl(ctx: *Context, vd: *Ast.VarDecl, mutated: *const MutatedSet) erro
     if (vd.attributes.items.len > 0) return;
     const name_ref = vd.name;
     if (!name_ref.isValid()) return;
-    if (mutated.contains(@intFromEnum(name_ref))) return;
+    if (mutated.contains(@backingInt(name_ref))) return;
 
     const sym = ctx.module.symbols.items[name_ref.index()];
     // `var` decl_span starts at the `var` keyword. Autofix swaps the

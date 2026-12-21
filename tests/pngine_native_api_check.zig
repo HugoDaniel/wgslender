@@ -91,11 +91,11 @@ fn assertEnabledFacade() void {
 
         // --- Every facade declaration exists ---------------------------
         const declarations = [_][]const u8{
-            "Types",       "Store",         "Program",       "ProgramId",
-            "PartId",      "RootId",        "OriginKey",     "ByteRange",
-            "Assembled",   "OriginRange",   "OriginOffset",  "LocatedLine",
-            "AssemblyError", "MappedDiagnostics", "SourceMapOptions",
-            "SourceMapError", "RemappedSourceMap",
+            "Types",             "Store",             "Program",          "ProgramId",
+            "PartId",            "RootId",            "OriginKey",        "ByteRange",
+            "Assembled",         "OriginRange",       "OriginOffset",     "LocatedLine",
+            "AssemblyError",     "MappedDiagnostics", "SourceMapOptions", "SourceMapError",
+            "RemappedSourceMap",
         };
         for (declarations) |name| {
             if (!@hasDecl(Pngine, name)) {
@@ -155,18 +155,23 @@ fn assertEnabledFacade() void {
         // type-level subset check. Together: exact.
         const assembly_set_probe = struct {
             fn rulingOnly(e: Pngine.AssemblyError) error{
-                OutOfMemory,   ImportCycle, UnknownFragment,
-                TooDeep,       MissingSource,
-                UnknownProgram, UnknownPart, NotARoot,
+                OutOfMemory,
+                ImportCycle,
+                UnknownFragment,
+                TooDeep,
+                MissingSource,
+                UnknownProgram,
+                UnknownPart,
+                NotARoot,
             } {
                 return e;
             }
         };
         _ = &assembly_set_probe.rulingOnly;
         const assembly_members = [_]Pngine.AssemblyError{
-            error.OutOfMemory,   error.ImportCycle,   error.UnknownFragment,
-            error.TooDeep,       error.MissingSource, error.UnknownProgram,
-            error.UnknownPart,   error.NotARoot,
+            error.OutOfMemory, error.ImportCycle,   error.UnknownFragment,
+            error.TooDeep,     error.MissingSource, error.UnknownProgram,
+            error.UnknownPart, error.NotARoot,
         };
         _ = assembly_members;
 

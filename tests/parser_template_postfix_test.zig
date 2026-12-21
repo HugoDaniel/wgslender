@@ -18,7 +18,7 @@ fn findVarType(module: *const Ast.Module, name: []const u8) ?Ast.Type {
         if (d != .@"var") continue;
         const sym_idx = d.@"var".name;
         if (sym_idx == .none) continue;
-        const sym = module.symbols.items[@intFromEnum(sym_idx)];
+        const sym = module.symbols.items[@backingInt(sym_idx)];
         if (!std.mem.eql(u8, sym.original_name, name)) continue;
         return d.@"var".typ;
     }

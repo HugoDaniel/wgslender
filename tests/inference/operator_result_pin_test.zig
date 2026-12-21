@@ -62,9 +62,9 @@ const operands = [_][]const u8{
 
 const binary_ops = [_][]const u8{
     "&&", "||", // logical
-    "&",  "|",  "^", // bitwise
+    "&", "|", "^", // bitwise
     "==", "!=", "<", "<=", ">", ">=", // comparison / equality
-    "+",  "-",  "*", "/", "%", // arithmetic
+    "+", "-", "*", "/", "%", // arithmetic
     "<<", ">>", // shift
 };
 
@@ -139,7 +139,7 @@ test "operator result-type + error characterization pin" {
     for (binary_ops) |op| {
         for (operands) |a| {
             for (operands) |b| {
-                const src = try std.fmt.allocPrintSentinel(gpa, "{s}{s} {s} {s}; }}", .{ PREFIX, a, op, b }, 0);
+                const src = try gpa.printSentinel("{s}{s} {s} {s}; }}", .{ PREFIX, a, op, b }, 0);
                 defer gpa.free(src);
                 // `a.loc` for the binary is the operator token (see the
                 // `expr_types` keying in validator/Expressions.zig): PREFIX,
@@ -161,7 +161,7 @@ test "operator result-type + error characterization pin" {
 
     for (unary_ops) |op| {
         for (operands) |a| {
-            const src = try std.fmt.allocPrintSentinel(gpa, "{s}{s}{s}; }}", .{ PREFIX, op, a }, 0);
+            const src = try gpa.printSentinel("{s}{s}{s}; }}", .{ PREFIX, op, a }, 0);
             defer gpa.free(src);
             const op_off: u32 = @intCast(PREFIX.len);
             var r = try analyze(src);

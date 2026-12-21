@@ -33,7 +33,7 @@ pub fn scopeAtCstNode(result: *const Incremental.ReparseResult, node: Cst.NodeIn
     std.debug.assert(!result.moved);
     var cur = node;
     for (0..constants.max_tree_walk_iterations) |_| {
-        if (result.scope_for_cst_node.get(@intFromEnum(cur))) |s| return s;
+        if (result.scope_for_cst_node.get(@backingInt(cur))) |s| return s;
         const n = result.cst.getNode(cur);
         if (n.parent == cur) return result.module.scope; // reached the root
         cur = n.parent;
@@ -106,7 +106,7 @@ pub fn buildScopeForCstNodeMap(
 
     try result.scope_for_cst_node.ensureTotalCapacity(arena, @intCast(cst_openers.items.len));
     for (cst_openers.items, ast_scopes.items) |opener, scope| {
-        result.scope_for_cst_node.putAssumeCapacity(@intFromEnum(opener), scope);
+        result.scope_for_cst_node.putAssumeCapacity(@backingInt(opener), scope);
     }
 }
 

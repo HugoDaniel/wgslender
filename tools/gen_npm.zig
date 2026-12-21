@@ -77,11 +77,11 @@ pub fn emitConfigsJs(alloc: Allocator) Allocator.Error![]u8 {
     // Pack objects, in `Configs.all` order.
     for (Configs.all) |cfg| {
         try w.appendSlice(alloc, "/** @type {{name: string, rules: Record<string, string>}} */\n");
-        try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "const {s} = {{\n", .{exportName(cfg.name)}));
-        try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "  name: '{s}',\n", .{cfg.name}));
+        try w.appendSlice(alloc, try alloc.print("const {s} = {{\n", .{exportName(cfg.name)}));
+        try w.appendSlice(alloc, try alloc.print("  name: '{s}',\n", .{cfg.name}));
         try w.appendSlice(alloc, "  rules: {\n");
         for (cfg.rules) |r| {
-            try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "    '{s}': '{s}',\n", .{ r.id, eslintSeverity(r.severity) }));
+            try w.appendSlice(alloc, try alloc.print("    '{s}': '{s}',\n", .{ r.id, eslintSeverity(r.severity) }));
         }
         try w.appendSlice(alloc, "  },\n};\n\n");
     }
@@ -90,7 +90,7 @@ pub fn emitConfigsJs(alloc: Allocator) Allocator.Error![]u8 {
     try w.appendSlice(alloc, js_schema_pre);
     // ...generated leaves (one per minifier option spec)...
     inline for (options.minifier_options_specs) |spec| {
-        try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "    {s}: {s},\n", .{ options.jsonKey(spec), schemaLeaf(spec) }));
+        try w.appendSlice(alloc, try alloc.print("    {s}: {s},\n", .{ options.jsonKey(spec), schemaLeaf(spec) }));
     }
     // ...then the closing braces.
     try w.appendSlice(alloc, js_schema_post);
@@ -98,7 +98,7 @@ pub fn emitConfigsJs(alloc: Allocator) Allocator.Error![]u8 {
     // module.exports, in `Configs.all` order + the schema.
     try w.appendSlice(alloc, "module.exports = {\n");
     for (Configs.all) |cfg| {
-        try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "  {s},\n", .{exportName(cfg.name)}));
+        try w.appendSlice(alloc, try alloc.print("  {s},\n", .{exportName(cfg.name)}));
     }
     try w.appendSlice(alloc, "  lspSettingsSchema,\n};\n");
 
@@ -114,7 +114,7 @@ pub fn emitConfigsDts(alloc: Allocator) Allocator.Error![]u8 {
 
     // One `export const <name>: SharedConfig;` per pack, in `Configs.all` order.
     for (Configs.all) |cfg| {
-        try w.appendSlice(alloc, try std.fmt.allocPrint(alloc, "export const {s}: SharedConfig;\n", .{exportName(cfg.name)}));
+        try w.appendSlice(alloc, try alloc.print("export const {s}: SharedConfig;\n", .{exportName(cfg.name)}));
     }
 
     try w.appendSlice(alloc, dts_body);
@@ -131,9 +131,7 @@ pub fn main(init: std.process.Init) !void {
     try cwd.writeFile(io, .{ .sub_path = js_out_path, .data = js });
     try cwd.writeFile(io, .{ .sub_path = dts_out_path, .data = dts });
 
-    try File.stderr().writeStreamingAll(io, try std.fmt.allocPrint(arena,
-        "gen-npm: wrote {s} ({d} bytes) and {s} ({d} bytes) from {d} config packs\n",
-        .{ js_out_path, js.len, dts_out_path, dts.len, Configs.all.len }));
+    try File.stderr().writeStreamingAll(io, try arena.print("gen-npm: wrote {s} ({d} bytes) and {s} ({d} bytes) from {d} config packs\n", .{ js_out_path, js.len, dts_out_path, dts.len, Configs.all.len }));
 }
 
 // ===========================================================================

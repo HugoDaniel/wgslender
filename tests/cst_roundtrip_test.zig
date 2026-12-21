@@ -181,7 +181,7 @@ test "cst roundtrip: compute.toys corpus" {
     };
     defer dir.close(io);
 
-    var gpa_state: std.heap.DebugAllocator(.{}) = .init;
+    var gpa_state: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
     defer _ = gpa_state.deinit();
     const gpa = gpa_state.allocator();
 

@@ -518,7 +518,7 @@ fn eat(self: *Parser, tag: Tag) bool {
 
 fn expect(self: *Parser, tag: Tag) Allocator.Error!bool {
     if (self.currentTag() != tag) {
-        const msg = std.fmt.allocPrint(self.arena, "expected '{s}'", .{tag.symbol()}) catch "expected token";
+        const msg = self.arena.print("expected '{s}'", .{tag.symbol()}) catch "expected token";
         try self.addError(msg);
         return false;
     }
@@ -560,7 +560,7 @@ fn expectTemplateClose(self: *Parser) Allocator.Error!bool {
             return true;
         },
         else => {
-            const msg = std.fmt.allocPrint(self.arena, "expected '>'", .{}) catch "expected '>'";
+            const msg = self.arena.print("expected '>'", .{}) catch "expected '>'";
             try self.addError(msg);
             return false;
         },
@@ -665,9 +665,9 @@ fn eatIdent(self: *Parser) Allocator.Error!?[]const u8 {
     if (self.currentTag() == .reserved_ident) {
         const text = self.currentText();
         const msg = if (text.len >= 2 and text[0] == '_' and text[1] == '_')
-            std.fmt.allocPrint(self.arena, "identifier '{s}' must not start with '__'", .{text}) catch "identifier must not start with '__'"
+            self.arena.print("identifier '{s}' must not start with '__'", .{text}) catch "identifier must not start with '__'"
         else
-            std.fmt.allocPrint(self.arena, "'{s}' is a reserved word and cannot be used as an identifier", .{text}) catch "use of reserved word";
+            self.arena.print("'{s}' is a reserved word and cannot be used as an identifier", .{text}) catch "use of reserved word";
         try self.errors.append(self.arena, .{ .message = msg, .pos = self.currentStart(), .code = "E0004" });
         return text;
     }
@@ -698,7 +698,7 @@ fn eatIdent(self: *Parser) Allocator.Error!?[]const u8 {
 fn declareSymbol(self: *Parser, name: []const u8, kind: Ast.Symbol.Kind, flags: Ast.Symbol.Flags, loc: u32) !Ast.SymbolIndex {
     // Check for duplicate declaration in the same scope
     if (self.scope.members.get(name) != null) {
-        const msg = std.fmt.allocPrint(self.arena, "redeclaration of '{s}'", .{name}) catch "redeclaration of identifier";
+        const msg = self.arena.print("redeclaration of '{s}'", .{name}) catch "redeclaration of identifier";
         try self.errors.append(self.arena, .{ .message = msg, .pos = loc, .code = "E0101" });
     }
     std.debug.assert(self.symbols.items.len < std.math.maxInt(u32));
@@ -710,10 +710,10 @@ fn declareSymbol(self: *Parser, name: []const u8, kind: Ast.Symbol.Kind, flags: 
         .loc = loc,
     });
     try self.scope.members.put(self.arena, name, .{
-        .ref = @enumFromInt(idx),
+        .ref = @fromBackingInt(@intCast(idx)),
         .loc = loc,
     });
-    return @enumFromInt(idx);
+    return @fromBackingInt(@intCast(idx));
 }
 
 /// Creates a symbol without adding it to the scope lookup table.
@@ -727,7 +727,7 @@ fn declareSymbolNoScope(self: *Parser, name: []const u8, kind: Ast.Symbol.Kind, 
         .flags = flags,
         .loc = loc,
     });
-    return @enumFromInt(idx);
+    return @fromBackingInt(@intCast(idx));
 }
 
 fn pushScope(self: *Parser, kind: Ast.ScopeKind) !void {
@@ -811,8 +811,7 @@ fn parseTranslationUnit(self: *Parser, module: *Ast.Module) !void {
             const unreported = self.errors.items.len == errors_before;
             const empty_decl = unreported and self.currentTag() == .semicolon;
             if (unreported and !empty_decl and !in_stray_run) {
-                const msg = std.fmt.allocPrint(
-                    self.arena,
+                const msg = self.arena.print(
                     "unexpected '{s}' at module scope; expected a declaration or directive",
                     .{self.currentText()},
                 ) catch "unexpected token at module scope";
@@ -985,7 +984,7 @@ fn parseAttributes(self: *Parser) !std.ArrayList(Ast.Attribute) {
         if (attr.name.len > 0) {
             for (attrs.items) |existing| {
                 if (std.mem.eql(u8, existing.name, attr.name)) {
-                    const msg = std.fmt.allocPrint(self.arena, "duplicate attribute '@{s}'", .{attr.name}) catch "duplicate attribute";
+                    const msg = self.arena.print("duplicate attribute '@{s}'", .{attr.name}) catch "duplicate attribute";
                     try self.errors.append(self.arena, .{ .message = msg, .pos = attr_loc, .code = "E0401" });
                     break;
                 }
@@ -1289,7 +1288,7 @@ fn parseType(self: *Parser, context: []const u8) error{ OutOfMemory, ParseFailed
     }
 
     const msg = if (context.len > 0)
-        std.fmt.allocPrint(self.arena, "expected type {s}", .{context}) catch "expected type"
+        self.arena.print("expected type {s}", .{context}) catch "expected type"
     else
         @as([]const u8, "expected type");
     try self.addError(msg);
@@ -1445,7 +1444,7 @@ fn parseAddressSpace(self: *Parser) Allocator.Error!Ast.AddressSpace {
         // forward-compat behavior.
         if (Suggest.suggestName(text, &Suggest.address_spaces, 3)) |s| {
             const end = pos +| @as(u32, @intCast(text.len));
-            const msg = std.fmt.allocPrint(self.arena, "unknown address space '{s}'; did you mean '{s}'?", .{ text, s }) catch "unknown address space";
+            const msg = self.arena.print("unknown address space '{s}'; did you mean '{s}'?", .{ text, s }) catch "unknown address space";
             try self.errors.append(self.arena, .{ .message = msg, .pos = pos, .end = end, .code = "E0304" });
         }
         return .none;
@@ -1461,7 +1460,7 @@ fn parseAccessMode(self: *Parser) Allocator.Error!Ast.AccessMode {
         if (Predeclared.accessMode(text)) |am| return am;
         if (Suggest.suggestName(text, &Suggest.access_modes, 3)) |s| {
             const end = pos +| @as(u32, @intCast(text.len));
-            const msg = std.fmt.allocPrint(self.arena, "unknown access mode '{s}'; did you mean '{s}'?", .{ text, s }) catch "unknown access mode";
+            const msg = self.arena.print("unknown access mode '{s}'; did you mean '{s}'?", .{ text, s }) catch "unknown access mode";
             try self.errors.append(self.arena, .{ .message = msg, .pos = pos, .end = end, .code = "E0305" });
         }
         return .none;
@@ -1760,7 +1759,7 @@ fn parsePrimaryExprInner(self: *Parser) !?Ast.Expr {
         },
         else => {
             const msg = if (self.expr_context.len > 0)
-                std.fmt.allocPrint(self.arena, "expected expression {s}", .{self.expr_context}) catch "expected expression"
+                self.arena.print("expected expression {s}", .{self.expr_context}) catch "expected expression"
             else
                 @as([]const u8, "expected expression");
             try self.addError(msg);
@@ -1917,7 +1916,7 @@ fn parseTemplatePrimaryExprInner(self: *Parser) !?Ast.Expr {
         },
         else => {
             const msg = if (self.expr_context.len > 0)
-                std.fmt.allocPrint(self.arena, "expected expression {s}", .{self.expr_context}) catch "expected expression"
+                self.arena.print("expected expression {s}", .{self.expr_context}) catch "expected expression"
             else
                 @as([]const u8, "expected expression");
             try self.addError(msg);

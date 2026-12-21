@@ -291,7 +291,7 @@ pub fn tryCompoundSpliceInPlace(
     //    includes trivia; the AST compound's span uses non-trivia
     //    boundaries. Use the OLD scope map to retrieve the block scope
     //    the old compound opened, then match by scope → compound.
-    const old_block_scope = prev.scope_for_cst_node.get(@intFromEnum(new_subtree_node)) orelse return error.ScopeSpliceMalformed;
+    const old_block_scope = prev.scope_for_cst_node.get(@backingInt(new_subtree_node)) orelse return error.ScopeSpliceMalformed;
     const parent_scope = old_block_scope.parent orelse return error.ScopeSpliceMalformed;
 
     const old_compound = findCompoundBySpan(prev.module, old_anchor_span) orelse return error.AstSlotNotFound;
@@ -487,7 +487,7 @@ pub fn tryDeclStmtSpliceInPlace(
     const parent_compound_cst = enclosingCompoundCst(&new_tree, new_subtree_node) orelse return error.DeclStmtNotInCompound;
 
     // 2. Parent AST compound + parent block scope.
-    const parent_scope = prev.scope_for_cst_node.get(@intFromEnum(parent_compound_cst)) orelse return error.ScopeSpliceMalformed;
+    const parent_scope = prev.scope_for_cst_node.get(@backingInt(parent_compound_cst)) orelse return error.ScopeSpliceMalformed;
 
     // findCompoundBySpan wants the parent compound's OLD span. The
     // parent compound's CST range spans some bytes in NEW coords (its

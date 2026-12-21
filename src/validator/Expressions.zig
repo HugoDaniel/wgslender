@@ -1573,7 +1573,7 @@ pub fn getOrSynthStruct(v: *Validator, name: []const u8, build: *const fn (*Vali
 }
 
 pub fn synthesizeAtomicExchangeResult(v: *Validator, elem: *const Types.Scalar) Allocator.Error!Types.Type {
-    const name = try std.fmt.allocPrint(v.arena, "__atomic_compare_exchange_result_{s}", .{elem.string()});
+    const name = try v.arena.print("__atomic_compare_exchange_result_{s}", .{elem.string()});
     if (v.out.struct_types.get(name)) |st| return .{ .@"struct" = st };
 
     const fields = try v.arena.alloc(Types.StructField, 2);
@@ -1600,7 +1600,7 @@ pub fn frexpExpType(v: *Validator, operand: Types.Type) Allocator.Error!Types.Ty
 
 pub fn synthesizeFrexpResult(v: *Validator, operand: Types.Type) Allocator.Error!?Types.Type {
     if (!Types.isFloat(operand)) return null;
-    const name = try std.fmt.allocPrint(v.arena, "__frexp_result_{s}", .{operand.string()});
+    const name = try v.arena.print("__frexp_result_{s}", .{operand.string()});
     if (v.out.struct_types.get(name)) |st| return .{ .@"struct" = st };
 
     const fields = try v.arena.alloc(Types.StructField, 2);
@@ -1615,7 +1615,7 @@ pub fn synthesizeFrexpResult(v: *Validator, operand: Types.Type) Allocator.Error
 
 pub fn synthesizeModfResult(v: *Validator, operand: Types.Type) Allocator.Error!?Types.Type {
     if (!Types.isFloat(operand)) return null;
-    const name = try std.fmt.allocPrint(v.arena, "__modf_result_{s}", .{operand.string()});
+    const name = try v.arena.print("__modf_result_{s}", .{operand.string()});
     if (v.out.struct_types.get(name)) |st| return .{ .@"struct" = st };
 
     const fields = try v.arena.alloc(Types.StructField, 2);

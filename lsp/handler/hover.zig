@@ -584,9 +584,9 @@ fn formatBuiltinHover(handler: *Handler, buf: *[1024]u8, name: []const u8, built
     const uniformity: []const u8 = if (builtin.requiresUniform()) " | requires uniform control flow" else "";
 
     const prose = if (description.len > 0)
-        try std.fmt.allocPrint(handler.gpa, "{s}\n\n({s}) {s}{s}", .{ description, kind_str, stage_str, uniformity })
+        try handler.gpa.print("{s}\n\n({s}) {s}{s}", .{ description, kind_str, stage_str, uniformity })
     else
-        try std.fmt.allocPrint(handler.gpa, "({s}) {s}{s}", .{ kind_str, stage_str, uniformity });
+        try handler.gpa.print("({s}) {s}{s}", .{ kind_str, stage_str, uniformity });
     defer handler.gpa.free(prose);
 
     return try fenced(handler.gpa, buf[0..pos], prose);

@@ -138,7 +138,7 @@ test "phony: only `=` is accepted — compound operators are rejected" {
 fn useCountOf(r: *const Incremental.ReparseResult, name: []const u8) !u32 {
     for (r.module.symbols.items, 0..) |sym, i| {
         if (!std.mem.eql(u8, sym.original_name, name)) continue;
-        return r.module.use_counts.get(@enumFromInt(@as(u32, @intCast(i))));
+        return r.module.use_counts.get(@fromBackingInt(@intCast(@as(u32, @intCast(i)))));
     }
     return error.NoSuchSymbol;
 }

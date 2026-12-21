@@ -149,7 +149,7 @@ test "canonicalExisting: a missing target is null; lexical identity survives" {
 
     // The test runner's cwd is the worktree; canonicalExisting accepts a
     // relative path as well as an absolute one, and returns the same form.
-    const missing = try std.fmt.allocPrint(alloc, ".zig-cache/tmp/{s}/missing.wgsl", .{&tmp.sub_path});
+    const missing = try alloc.print(".zig-cache/tmp/{s}/missing.wgsl", .{&tmp.sub_path});
     defer alloc.free(missing);
 
     try testing.expect((try path.canonicalExisting(alloc, io, missing)) == null);
@@ -168,9 +168,9 @@ test "canonicalExisting: a symlink and its target share one identity" {
     try tmp.dir.writeFile(io, .{ .sub_path = "real.wgsl", .data = "fn f() {}" });
     try tmp.dir.symLink(io, "real.wgsl", "alias.wgsl", .{});
 
-    const real_path = try std.fmt.allocPrint(alloc, ".zig-cache/tmp/{s}/real.wgsl", .{&tmp.sub_path});
+    const real_path = try alloc.print(".zig-cache/tmp/{s}/real.wgsl", .{&tmp.sub_path});
     defer alloc.free(real_path);
-    const alias_path = try std.fmt.allocPrint(alloc, ".zig-cache/tmp/{s}/alias.wgsl", .{&tmp.sub_path});
+    const alias_path = try alloc.print(".zig-cache/tmp/{s}/alias.wgsl", .{&tmp.sub_path});
     defer alloc.free(alias_path);
 
     const real_canon = (try path.canonicalExisting(alloc, io, real_path)).?;

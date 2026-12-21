@@ -22,7 +22,7 @@ fn parse(a: std.mem.Allocator, source: [:0]const u8) !wgslender.Validator.Analys
 fn findSym(module: *const Ast.Module, kind: Ast.Symbol.Kind, name: []const u8) Ast.SymbolIndex {
     for (module.symbols.items, 0..) |s, i| {
         if (s.kind == kind and std.mem.eql(u8, s.original_name, name)) {
-            return @enumFromInt(@as(u32, @intCast(i)));
+            return @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         }
     }
     return .none;
@@ -38,7 +38,7 @@ fn allSyms(
     errdefer out.deinit(gpa);
     for (module.symbols.items, 0..) |s, i| {
         if (s.kind == kind and std.mem.eql(u8, s.original_name, name)) {
-            try out.append(gpa, @enumFromInt(@as(u32, @intCast(i))));
+            try out.append(gpa, @fromBackingInt(@intCast(@as(u32, @intCast(i)))));
         }
     }
     return try out.toOwnedSlice(gpa);
@@ -608,7 +608,7 @@ test "stable IDs never resolve through a retired symbol" {
     var fresh: ?Ast.SymbolIndex = null;
     for (state.module.symbols.items, 0..) |sym, i| {
         if (sym.kind != .let or !std.mem.eql(u8, sym.original_name, "stale")) continue;
-        const ref: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const ref: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         if (sym.flags.is_retired) retired = ref else fresh = ref;
     }
     try std.testing.expect(retired != null);
@@ -822,7 +822,7 @@ test "bulk: every named symbol in a complex shader roundtrips" {
         if (s.kind == .unbound) continue;
         if (s.flags.is_builtin or s.kind == .builtin) continue;
 
-        const idx: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+        const idx: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
         const id = (try StableId.stableIdFor(ar, m, idx)) orelse {
             std.debug.print("no id for sym #{d} {s} kind={s}\n", .{
                 i, s.original_name, @tagName(s.kind),
@@ -867,7 +867,7 @@ test "compute.toys: every symbol in every shader roundtrips" {
     };
     defer dir.close(io);
 
-    var gpa: std.heap.DebugAllocator(.{}) = .init;
+    var gpa: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{});
     defer _ = gpa.deinit();
     const a = gpa.allocator();
 
@@ -900,7 +900,7 @@ test "compute.toys: every symbol in every shader roundtrips" {
             if (s.flags.is_builtin or s.kind == .builtin) continue;
             if (s.original_name.len == 0) continue;
 
-            const idx: Ast.SymbolIndex = @enumFromInt(@as(u32, @intCast(i)));
+            const idx: Ast.SymbolIndex = @fromBackingInt(@intCast(@as(u32, @intCast(i))));
             const id = (try StableId.stableIdFor(alloc, m, idx)) orelse continue;
             const back = StableId.symbolForStableId(m, id.bytes);
             std.testing.expectEqual(idx, back) catch |err| {

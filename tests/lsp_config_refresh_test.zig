@@ -60,8 +60,7 @@ test "configuration response triggers diagnostic, inlay-hint, and code-lens refr
     const config_id = pending.?;
 
     // …the client answers with fresh settings.
-    const response = try std.fmt.allocPrint(
-        gpa,
+    const response = try gpa.print(
         "{{\"jsonrpc\":\"2.0\",\"id\":{d},\"result\":[{{\"rules\":{{\"no-unused-vars\":\"off\"}}}}]}}",
         .{config_id},
     );
