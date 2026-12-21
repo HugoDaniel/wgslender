@@ -5,8 +5,8 @@ WGSL minifier, validator, linter, and language server, built with Zig.
 
 ## Prerequisites
 
-- **Zig 0.16.0** — install via [`zigup`](https://github.com/marler8997/zigup):
-  `zigup 0.16.0`. The codebase asserts this minimum at compile time.
+- **Zig 0.17.1** — install via [`zigup`](https://github.com/marler8997/zigup):
+  `zigup 0.17.1`. The codebase asserts this minimum at compile time.
 - **Node.js ≥16** — only needed if you're working on the npm wrapper.
 
 ## Build & test

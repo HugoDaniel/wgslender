@@ -315,8 +315,8 @@ await initialize({ wasmURL: '/wgslender.wasm' });
 
 ## Zig Notes
 
-- Requires Zig 0.16.0 — install via `zigup 0.16.0` (pinned in `build.zig.zon` `minimum_zig_version`)
-- Uses Zig 0.16's `std.process.Init` and `std.Io` APIs for the CLI
+- Requires Zig 0.17.1 — install via `zigup 0.17.1` (pinned in `build.zig.zon` `minimum_zig_version`, asserted by the comptime guard in `build.zig`)
+- Uses `std.process.Init` and `std.Io` APIs for the CLI
 - `ArrayListUnmanaged` inits with `.empty` (not `.{}`)
 - `SymbolIndex` uses `enum(u32)` with `none = maxInt(u32)`
 - All AST nodes use tagged unions
