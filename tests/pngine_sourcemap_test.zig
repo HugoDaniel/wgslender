@@ -677,7 +677,7 @@ test "a one-part root's map matches the single-source pipeline byte-for-byte" {
         .include_source = true,
     };
 
-    const source_z = try testing.allocator.dupeZ(u8, source);
+    const source_z = try testing.allocator.dupeSentinel(u8, source, 0);
     defer testing.allocator.free(source_z);
     var direct = try wgslender.minifyWithOptions(testing.allocator, source_z, map_options);
     defer direct.deinit(testing.allocator);

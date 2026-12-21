@@ -42,7 +42,7 @@ fn exportedFormat(alloc: Allocator, source: [:0]const u8) ![]const u8 {
 
 fn expectIdempotent(alloc: Allocator, source: [:0]const u8) !void {
     const once = try exportedFormat(alloc, source);
-    const once_z = try alloc.dupeZ(u8, once);
+    const once_z = try alloc.dupeSentinel(u8, once, 0);
     const twice = try exportedFormat(alloc, once_z);
     try std.testing.expectEqualStrings(once, twice);
 }

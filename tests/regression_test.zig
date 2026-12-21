@@ -2203,7 +2203,7 @@ test "ScopeLocalRename: multiple functions with struct return types" {
     // Must re-parse successfully (would fail if shadowing produced invalid WGSL).
     // `Result.code` is `[]const u8` and carries no sentinel — `@ptrCast`ing it
     // to `[:0]const u8` hands the lexer a string it will read one byte past.
-    const roundtrip = try alloc.dupeZ(u8, result.code);
+    const roundtrip = try alloc.dupeSentinel(u8, result.code, 0);
     const reparse = try wgslender.minifyWithOptions(alloc, roundtrip, .{
         .minify_whitespace = true,
         .minify_identifiers = false,
@@ -2237,7 +2237,7 @@ test "ScopeLocalRename: locals in body must not shadow struct types" {
     try std.testing.expectEqual(@as(usize, 0), result.errors.len);
     // Round-trip: re-parse the minified output. See the note above — the
     // sentinel has to be materialized, not asserted via @ptrCast.
-    const roundtrip = try alloc.dupeZ(u8, result.code);
+    const roundtrip = try alloc.dupeSentinel(u8, result.code, 0);
     const reparse = try wgslender.minifyWithOptions(alloc, roundtrip, .{
         .minify_whitespace = true,
         .minify_identifiers = false,

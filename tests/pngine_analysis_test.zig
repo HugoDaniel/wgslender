@@ -155,7 +155,7 @@ test "T1 sibling structs and functions resolve on the assembled unit" {
     // Teeth: the same `use.wgsl` analyzed alone really does report the
     // unresolved sibling symbols, so T1 is about assembly, not a validator
     // that silently accepts unknown names.
-    const use_z = try testing.allocator.dupeZ(u8, sibling_use);
+    const use_z = try testing.allocator.dupeSentinel(u8, sibling_use, 0);
     defer testing.allocator.free(use_z);
     var standalone = try wgslender.analyzeWithOptions(testing.allocator, use_z, .{});
     defer standalone.deinit();

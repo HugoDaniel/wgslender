@@ -1546,13 +1546,13 @@ test "callShapeToJson: golden JSON, nested calls and kinds" {
         .{
             inner_off, // fn inner name
             main_off, //  fn main name
-            outer,          outer + 5, //  callee `vec2f`
-            outer,          outer + 22, // whole `vec2f(1.0, inner(2.0))`
-            outer + 6,      outer + 9, //  arg 1 `1.0`
-            nested,         nested + 10, // arg 2 `inner(2.0)`
-            nested,         nested + 5, //  callee `inner`
-            nested,         nested + 10, // whole `inner(2.0)`
-            nested + 6,     nested + 9, //  arg `2.0`
+            outer, outer + 5, //  callee `vec2f`
+            outer, outer + 22, // whole `vec2f(1.0, inner(2.0))`
+            outer + 6, outer + 9, //  arg 1 `1.0`
+            nested, nested + 10, // arg 2 `inner(2.0)`
+            nested, nested + 5, //  callee `inner`
+            nested, nested + 10, // whole `inner(2.0)`
+            nested + 6, nested + 9, //  arg `2.0`
         },
     );
     try std.testing.expectEqualStrings(expected, json);
@@ -1599,9 +1599,12 @@ test "callShapeToJson: unicode identifier callee keeps byte-exact spans" {
             "\"args\":[[{d},{d}]]}}]}}]}}",
         .{
             std.mem.indexOf(u8, source, "main").?,
-            call,        call + 5,
-            call,        call + 10,
-            call + 6,    call + 9,
+            call,
+            call + 5,
+            call,
+            call + 10,
+            call + 6,
+            call + 9,
         },
     );
     try std.testing.expectEqualStrings(expected, json);
@@ -1695,7 +1698,7 @@ test "formatToJson: idempotent over its own output" {
     defer parsed.deinit();
     const code = parsed.value.object.get("code").?.string;
 
-    const again = try alloc.dupeZ(u8, code);
+    const again = try alloc.dupeSentinel(u8, code, 0);
     const second = try formatToJson(alloc, again);
     var parsed_again = try std.json.parseFromSlice(std.json.Value, alloc, second, .{});
     defer parsed_again.deinit();

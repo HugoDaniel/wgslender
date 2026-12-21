@@ -127,7 +127,7 @@ pub fn runShowMinifiedOutput(
     const mangle = handler.mangleExternalBindings();
 
     // Minifier.minify wants sentinel-terminated source.
-    const source = try arena.dupeZ(u8, doc.source);
+    const source = try arena.dupeSentinel(u8, doc.source, 0);
 
     const result = wgslender.Minifier.minify(arena, source, .{
         .mangle_external_bindings = mangle,

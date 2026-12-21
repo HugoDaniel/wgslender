@@ -847,7 +847,7 @@ test "minifier: shorten_floats long-tail boundaries stay valid and idempotent" {
             }
         }
 
-        const output = try alloc.dupeZ(u8, first.code);
+        const output = try alloc.dupeSentinel(u8, first.code, 0);
         try expectValidMinifiedOutput(alloc, output);
         const second = try minify(alloc, output, opts);
         if (!std.mem.eql(u8, first.code, second.code)) {

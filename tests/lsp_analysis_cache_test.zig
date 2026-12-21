@@ -46,7 +46,7 @@ fn teardown(handler: *Handler) void {
 /// ranges that a fresh analyze of the current source produces.
 fn expectConsistencyOracle(handler: *Handler, uri: []const u8) !void {
     const doc_source = handler.getDocumentSource(uri) orelse return error.DocumentNotFound;
-    const source_z = try std.testing.allocator.dupeZ(u8, doc_source);
+    const source_z = try std.testing.allocator.dupeSentinel(u8, doc_source, 0);
     defer std.testing.allocator.free(source_z);
 
     var oracle = try wgslender.analyzeWithOptions(std.testing.allocator, source_z, .{});
@@ -521,7 +521,7 @@ test "LA14: is_live flags match oracle after symbol-free hot edit" {
     // Cross-check liveness against a fresh analyze. Both the LSP path and
     // the oracle stash the post-DCE Liveness on `analysis.liveness`.
     const doc_source = handler.getDocumentSource(uri).?;
-    const source_z = try std.testing.allocator.dupeZ(u8, doc_source);
+    const source_z = try std.testing.allocator.dupeSentinel(u8, doc_source, 0);
     defer std.testing.allocator.free(source_z);
     var oracle = try wgslender.analyzeWithOptions(std.testing.allocator, source_z, .{});
     defer oracle.deinit();

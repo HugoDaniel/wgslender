@@ -58,9 +58,9 @@ pub fn changeDocumentIncremental(handler: *Handler, uri: []const u8, range: Rang
     // preserves it. (The analysis holds its own sentinel-terminated
     // source copy and its byte offsets index `doc.analysis_source`, not
     // `doc.source`.)
-    const old_z = handler.gpa.dupeZ(u8, old_source) catch null;
+    const old_z = handler.gpa.dupeSentinel(u8, old_source, 0) catch null;
     defer if (old_z) |z| handler.gpa.free(z);
-    const new_z = handler.gpa.dupeZ(u8, new_source) catch null;
+    const new_z = handler.gpa.dupeSentinel(u8, new_source, 0) catch null;
     defer if (new_z) |z| handler.gpa.free(z);
 
     const classification: wgslender.Incremental.EditKind = blk: {

@@ -144,7 +144,7 @@ fn emitSemanticTokens(handler: *Handler, source: []const u8, resolver: *Resolver
     defer pm.deinit(handler.gpa);
 
     // Tokenize
-    const source_z = try handler.gpa.dupeZ(u8, source);
+    const source_z = try handler.gpa.dupeSentinel(u8, source, 0);
     defer handler.gpa.free(source_z);
     var tokens_storage = wgslender.Lexer.tokenize(handler.gpa, source_z) catch return &.{};
     defer tokens_storage.deinit(handler.gpa);

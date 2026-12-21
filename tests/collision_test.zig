@@ -110,7 +110,7 @@ fn expectMinifiesWithoutRedeclaration(
     const result = try wgslender.minifyWithOptions(arena, source, options);
     try std.testing.expect(result.errors.len == 0);
 
-    const minified = try arena.dupeZ(u8, result.code);
+    const minified = try arena.dupeSentinel(u8, result.code, 0);
     const validation = try wgslender.validateWithOptions(arena, minified, .{});
 
     for (validation.diagnostics.diagnostics.items) |d| {
@@ -151,7 +151,7 @@ fn expectNoIntroducedShadowing(
 
     const result = try wgslender.minifyWithOptions(arena, source, options);
     try std.testing.expect(result.errors.len == 0);
-    const minified = try arena.dupeZ(u8, result.code);
+    const minified = try arena.dupeSentinel(u8, result.code, 0);
     const output_validation = try wgslender.validateWithOptions(arena, minified, .{});
 
     const after = countShadowDiagnostics(&output_validation);

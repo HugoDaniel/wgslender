@@ -844,7 +844,7 @@ fn analyzeFromScratch(
     self: *Handler,
     doc: *Document,
 ) !*wgslender.Validator.AnalysisResult {
-    const source_z = try self.gpa.dupeZ(u8, doc.source);
+    const source_z = try self.gpa.dupeSentinel(u8, doc.source, 0);
     errdefer self.gpa.free(source_z);
 
     const result = try self.gpa.create(wgslender.Validator.AnalysisResult);

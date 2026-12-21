@@ -217,7 +217,7 @@ test "phony: survives a print → reparse round-trip" {
 
     // Re-parse the printed text: the statement must come back as a phony,
     // not as an error-recovered fragment that happens to print the same.
-    const round: [:0]const u8 = try std.testing.allocator.dupeZ(u8, out.code);
+    const round: [:0]const u8 = try std.testing.allocator.dupeSentinel(u8, out.code, 0);
     defer std.testing.allocator.free(round);
     var r = try parseClean(round);
     defer r.deinit();

@@ -220,7 +220,7 @@ test "IP-burst-01: alternating bursts across three functions" {
     }
 
     // Final AST must shape-match a full reparse of the current source.
-    const source_z = try gpa.dupeZ(u8, cur.source);
+    const source_z = try gpa.dupeSentinel(u8, cur.source, 0);
     defer gpa.free(source_z);
     var oracle = try Incremental.parseFull(gpa, source_z);
     defer oracle.deinit();
@@ -317,7 +317,7 @@ test "IP-read-02: StableId.locateType returns current coords after an edit" {
     // Compute the stable ID of C on the oracle (fresh parse of new source)
     // and use the same ID against `cur`. The resulting range must point
     // to "f32" in the CURRENT source.
-    const source_z = try gpa.dupeZ(u8, cur.source);
+    const source_z = try gpa.dupeSentinel(u8, cur.source, 0);
     defer gpa.free(source_z);
     var oracle = try Incremental.parseFull(gpa, source_z);
     defer oracle.deinit();
@@ -452,7 +452,7 @@ test "IP-edge-02: round-trip edit + inverse leaves module matching full reparse"
     try std.testing.expectEqualStrings(src, cur.source);
 
     // After round-trip the module shape must match a fresh parseFull.
-    const source_z = try gpa.dupeZ(u8, cur.source);
+    const source_z = try gpa.dupeSentinel(u8, cur.source, 0);
     defer gpa.free(source_z);
     var oracle = try Incremental.parseFull(gpa, source_z);
     defer oracle.deinit();

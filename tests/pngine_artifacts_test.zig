@@ -72,7 +72,7 @@ fn findObject(value: std.json.Value, name: []const u8) ?std.json.Value {
 }
 
 fn dupeZ(allocator: std.mem.Allocator, text: []const u8) ![:0]const u8 {
-    const out = try allocator.dupeZ(u8, text);
+    const out = try allocator.dupeSentinel(u8, text, 0);
     return out[0..text.len :0];
 }
 

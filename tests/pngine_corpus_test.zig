@@ -216,7 +216,7 @@ fn dump(diags: []const Handler.LspDiagnostic) void {
 /// `@wgslender/recommended` pack. Returns the W0001 symbol names in report
 /// order.
 fn deriveStandaloneW0001(arena: std.mem.Allocator, source: []const u8) ![][]const u8 {
-    const source_z = try arena.dupeZ(u8, source);
+    const source_z = try arena.dupeSentinel(u8, source, 0);
     var analysis = try wgslender.analyzeWithOptions(arena, source_z, .{});
     defer analysis.deinit();
 

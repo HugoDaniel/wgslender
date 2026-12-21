@@ -267,7 +267,7 @@ test "type_span: var + const + local let explicit" {
 // -------------------------------------------------------------------------
 
 fn reanalyze(a: std.mem.Allocator, source: []const u8) !bool {
-    const z = try a.dupeZ(u8, source);
+    const z = try a.dupeSentinel(u8, source, 0);
     defer a.free(z);
     var re = try wgslender.analyze(a, z);
     defer re.deinit();
@@ -746,7 +746,7 @@ test "compute.toys: removeDeclarationEdit produces parseable rewrites" {
             const rewritten = try wgslender.Edits.applyEdits(a, src, edits);
             defer a.free(rewritten);
 
-            const rz = try a.dupeZ(u8, rewritten);
+            const rz = try a.dupeSentinel(u8, rewritten, 0);
             defer a.free(rz);
             var re = try wgslender.analyze(a, rz);
             defer re.deinit();
@@ -776,7 +776,7 @@ test "change + re-stable-id round-trip" {
     const rewritten = try wgslender.Edits.applyEdits(a, source, edits);
     defer a.free(rewritten);
 
-    const z = try a.dupeZ(u8, rewritten);
+    const z = try a.dupeSentinel(u8, rewritten, 0);
     defer a.free(z);
     var r2 = try wgslender.analyze(a, z);
     defer r2.deinit();

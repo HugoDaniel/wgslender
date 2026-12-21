@@ -66,7 +66,7 @@ const fixtures = [_]Fixture{
 fn compileText(arena: std.mem.Allocator, source: [:0]const u8, options: CompileOptions) ![:0]const u8 {
     const module = try parse_ok.parseOk(arena, source);
     const text = try wgslender.Compiler.minifiedText(arena, source, module, options);
-    return arena.dupeZ(u8, text);
+    return arena.dupeSentinel(u8, text, 0);
 }
 
 fn expectCleanValidate(arena: std.mem.Allocator, text: [:0]const u8) !void {

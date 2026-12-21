@@ -1905,7 +1905,7 @@ test "printer: roundtrip" {
         defer std.testing.allocator.free(owned1);
 
         // Second pass using output of first
-        const sentinel1 = try std.testing.allocator.dupeZ(u8, owned1);
+        const sentinel1 = try std.testing.allocator.dupeSentinel(u8, owned1, 0);
         defer std.testing.allocator.free(sentinel1);
         var tokens2 = try Lexer.tokenize(std.testing.allocator, sentinel1);
         defer tokens2.deinit(std.testing.allocator);

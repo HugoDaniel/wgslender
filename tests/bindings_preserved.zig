@@ -184,7 +184,7 @@ pub fn expectBindingsPreserved(
 
     const result = try wgslender.minifyWithOptions(arena, source, effective);
     try std.testing.expect(result.errors.len == 0);
-    const minified = try arena.dupeZ(u8, result.code);
+    const minified = try arena.dupeSentinel(u8, result.code, 0);
     try expectBindingsPreservedText(arena, source, minified, options);
 }
 

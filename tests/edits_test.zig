@@ -83,7 +83,7 @@ test "edits: rename a struct updates type references" {
     defer a.free(rewritten);
 
     // The new source must re-analyze without errors.
-    const rewritten_z = try a.dupeZ(u8, rewritten);
+    const rewritten_z = try a.dupeSentinel(u8, rewritten, 0);
     defer a.free(rewritten_z);
     var re = try wgslender.analyze(a, rewritten_z);
     defer re.deinit();
@@ -169,7 +169,7 @@ test "edits: setWorkgroupSize changes attribute args" {
     try std.testing.expectEqualStrings("@compute @workgroup_size(8, 8) fn main() {}", rewritten);
 
     // New source re-analyzes clean.
-    const rewritten_z = try a.dupeZ(u8, rewritten);
+    const rewritten_z = try a.dupeSentinel(u8, rewritten, 0);
     defer a.free(rewritten_z);
     var re = try wgslender.analyze(a, rewritten_z);
     defer re.deinit();
@@ -210,7 +210,7 @@ test "edits: insertAt appended declaration re-analyzes clean" {
     const rewritten = try wgslender.Edits.applyEdits(a, source, &.{edit});
     defer a.free(rewritten);
 
-    const rewritten_z = try a.dupeZ(u8, rewritten);
+    const rewritten_z = try a.dupeSentinel(u8, rewritten, 0);
     defer a.free(rewritten_z);
     var re = try wgslender.reflect(a, rewritten_z);
     defer re.deinit(a);
@@ -246,7 +246,7 @@ fn renameAndReanalyze(
     const rewritten = try wgslender.Edits.applyEdits(a, source, edits);
     errdefer a.free(rewritten);
 
-    const rewritten_z = try a.dupeZ(u8, rewritten);
+    const rewritten_z = try a.dupeSentinel(u8, rewritten, 0);
     defer a.free(rewritten_z);
     var re = try wgslender.analyze(a, rewritten_z);
     defer re.deinit();

@@ -19,7 +19,7 @@ fn buildParenExpr(arena: std.mem.Allocator, depth: u32) ![:0]const u8 {
     try buf.appendSlice(arena, "0");
     try buf.appendNTimes(arena, ')', depth);
     try buf.appendSlice(arena, "; }");
-    return try arena.dupeZ(u8, buf.items);
+    return try arena.dupeSentinel(u8, buf.items, 0);
 }
 
 fn buildNestedBlock(arena: std.mem.Allocator, depth: u32) ![:0]const u8 {
@@ -28,7 +28,7 @@ fn buildNestedBlock(arena: std.mem.Allocator, depth: u32) ![:0]const u8 {
     try buf.appendNTimes(arena, '{', depth);
     try buf.appendNTimes(arena, '}', depth);
     try buf.appendSlice(arena, " }");
-    return try arena.dupeZ(u8, buf.items);
+    return try arena.dupeSentinel(u8, buf.items, 0);
 }
 
 fn buildNestedArrayType(arena: std.mem.Allocator, depth: u32) ![:0]const u8 {
@@ -41,7 +41,7 @@ fn buildNestedArrayType(arena: std.mem.Allocator, depth: u32) ![:0]const u8 {
     i = 0;
     while (i < depth) : (i += 1) try buf.appendSlice(arena, ">");
     try buf.appendSlice(arena, ";");
-    return try arena.dupeZ(u8, buf.items);
+    return try arena.dupeSentinel(u8, buf.items, 0);
 }
 
 fn hasCode(result: wgslender.Validator.AnalysisResult, code: []const u8) bool {

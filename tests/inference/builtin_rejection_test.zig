@@ -102,7 +102,7 @@ test "unary float builtins reject non-float scalar" {
     for (names) |n| {
         var buf: [128]u8 = undefined;
         const body = try std.fmt.bufPrint(&buf, "let r = {s}(true);", .{n});
-        const src = try std.testing.allocator.dupeZ(u8, body);
+        const src = try std.testing.allocator.dupeSentinel(u8, body, 0);
         defer std.testing.allocator.free(src);
         const fixture: [:0]const u8 = try std.testing.allocator.allocSentinel(u8, src.len + 31, 0);
         defer std.testing.allocator.free(fixture);
@@ -164,7 +164,7 @@ test "integer-only builtins reject float arg" {
     for (names) |n| {
         var fixture_buf: [128]u8 = undefined;
         const fixture = try std.fmt.bufPrint(&fixture_buf, "fn test_fn() {{ let r = {s}(1.0); }}", .{n});
-        const src = try std.testing.allocator.dupeZ(u8, fixture);
+        const src = try std.testing.allocator.dupeSentinel(u8, fixture, 0);
         defer std.testing.allocator.free(src);
         try expectBadArg(n, src, 1);
     }

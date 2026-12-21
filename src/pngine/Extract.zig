@@ -68,7 +68,7 @@ pub fn extractWithOptions(
 
     // `sjon.parse` borrows the sentinel-terminated source for the tree's
     // lifetime, spans included. Own that buffer for the walk.
-    const terminated = try gpa.dupeZ(u8, source);
+    const terminated = try gpa.dupeSentinel(u8, source, 0);
     defer gpa.free(terminated);
 
     var tree = try sjon.parse(gpa, terminated);

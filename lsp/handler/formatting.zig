@@ -16,7 +16,7 @@ pub fn computeFormatting(handler: *Handler, uri: []const u8) !?LspTextEdit {
 
     // Parse and print with the shared content-preserving settings (the
     // same factory the plain `format(source)` export consumes).
-    const source_z = try handler.gpa.dupeZ(u8, source);
+    const source_z = try handler.gpa.dupeSentinel(u8, source, 0);
     defer handler.gpa.free(source_z);
 
     const options = wgslender.Minifier.formattedOptions();

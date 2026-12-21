@@ -46,7 +46,7 @@ fn forEachComputeToysShader(
         const arena = arena_inst.allocator();
 
         const bytes = entry.dir.readFileAlloc(io, entry.basename, arena, .unlimited) catch continue;
-        const src = try arena.dupeZ(u8, bytes);
+        const src = try arena.dupeSentinel(u8, bytes, 0);
         try check(gpa, src);
         n += 1;
     }

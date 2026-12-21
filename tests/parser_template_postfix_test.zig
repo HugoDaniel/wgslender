@@ -225,7 +225,7 @@ test "parser/template-postfix: minify round-trip preserves array<f32, P.x>" {
 
     // Re-parse the minified output and verify the type still has a
     // member-expression as the array size.
-    const minified_owned = try arena.allocator().dupeZ(u8, result.code);
+    const minified_owned = try arena.allocator().dupeSentinel(u8, result.code, 0);
     var r = try Incremental.parseFull(std.testing.allocator, minified_owned);
     defer r.deinit();
     try std.testing.expectEqual(@as(usize, 0), r.errors.len);

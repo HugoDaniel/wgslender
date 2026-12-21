@@ -319,7 +319,7 @@ const MarkerPatterns = struct {
 /// Read the `:files` patterns of every `(bundle …)` inside a
 /// `(sjon-lsp :version 1 :bundles [ … ])` marker. Returns owned copies.
 fn collectMarkerPatterns(gpa: Allocator, source: []const u8) !MarkerPatterns {
-    const terminated = try gpa.dupeZ(u8, source);
+    const terminated = try gpa.dupeSentinel(u8, source, 0);
     defer gpa.free(terminated);
 
     var tree = try sjon.parse(gpa, terminated);

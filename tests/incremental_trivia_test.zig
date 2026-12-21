@@ -1178,7 +1178,7 @@ test "arena growth is bounded across a long trivia session" {
         );
         try big.appendSlice(gpa, s);
     }
-    const src = try gpa.dupeZ(u8, big.items);
+    const src = try gpa.dupeSentinel(u8, big.items, 0);
     defer gpa.free(src);
 
     var state = try Incremental.parseFull(gpa, src);

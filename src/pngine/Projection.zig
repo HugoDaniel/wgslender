@@ -557,7 +557,7 @@ pub const Report = struct {
         defer arena.deinit();
         const alloc = arena.allocator();
 
-        const source_z = try alloc.dupeZ(u8, source);
+        const source_z = try alloc.dupeSentinel(u8, source, 0);
         const tokens = try @import("../Lexer.zig").tokenize(alloc, source_z);
         var parser = try @import("../Parser.zig").init(alloc, source_z, tokens);
         _ = parser.parse() catch |err| switch (err) {

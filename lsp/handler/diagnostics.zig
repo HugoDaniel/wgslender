@@ -18,7 +18,7 @@ const MinifyEstimator = wgslender.MinifyEstimator;
 /// Run wgslender validation and return LSP diagnostics.
 /// Caller owns the returned slice — free with the same allocator.
 pub fn validateDocument(handler: *Handler, source: []const u8) ![]LspDiagnostic {
-    const source_z = try handler.gpa.dupeZ(u8, source);
+    const source_z = try handler.gpa.dupeSentinel(u8, source, 0);
     defer handler.gpa.free(source_z);
 
     var result = try wgslender.validateWithOptions(handler.gpa, source_z, .{});
