@@ -190,14 +190,8 @@ pub fn estimate(arena: Allocator, module: *Ast.Module, options: Options) !Estima
     const accumulate = options.use_full_minify;
 
     // Directives first (enable/requires/diagnostic).
-    for (module.directives.items) |dir| {
-        const before: u32 = @intCast(printer.buf.items.len);
-        if (!accumulate) printer.buf.clearRetainingCapacity();
-        try printer.printDirective(dir);
-        const after: u32 = @intCast(printer.buf.items.len);
-        const size: u32 = if (accumulate) after - before else after;
-        result.total_min += size;
-    }
+    try printer.printDirectives(module);
+    result.total_min += @intCast(printer.buf.items.len);
 
     // Declarations. When sort_declarations is on, use Minifier's sort
     // helper (already filters to live decls); otherwise iterate the module's

@@ -5,6 +5,16 @@ All notable changes to wgslender are recorded here. The project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Sorted output keeps the module's directives.** `sortDeclarations` and
+  `compile` print a sorted declaration list, and `enable`, `requires` and
+  `diagnostic` are not declarations, so they were dropped: a shader that
+  uses `f16` came out without `enable f16;` and no longer compiled. Both
+  now print the directives first, as the unsorted output does. **Sorted and
+  compiled output changes** for shaders that carry directives. Tested in
+  `tests/regression_test.zig` and `tests/compile_text_test.zig`.
+
 ## [1.7.0] — 2026-12-21
 
 The Zig 0.17.1 line. Building from source now requires Zig 0.17.1

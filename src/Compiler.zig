@@ -243,6 +243,7 @@ pub fn minifiedText(arena: Allocator, source: [:0]const u8, module: *Ast.Module,
     defer printer.deinit();
 
     printer.buf.clearRetainingCapacity();
+    try printer.printDirectives(module);
     try printer.printDecls(sorted_decls, null);
     // Own the bytes past the printer's arena-backed buffer (BPE reads them
     // after `printer` is deinit'd at scope exit).
@@ -1738,6 +1739,7 @@ test "pin: compiler sorted text == Minifier.minify sorted output (shared print l
     const alloc = arena.allocator();
 
     const source: [:0]const u8 =
+        \\diagnostic(off, derivative_uniformity);
         \\fn helper(x: f32) -> f32 { return x * 2.0; }
         \\fn secondary(a: f32, b: f32) -> f32 { return a + b; }
         \\@compute @workgroup_size(1) fn main() {
@@ -1759,6 +1761,7 @@ test "pin: compiler sorted text == Minifier.minify sorted output (shared print l
     try std.testing.expectEqual(@as(usize, 0), parser.errors.items.len);
     const text_b = try minifiedText(alloc, source, module, .{});
 
+    try std.testing.expect(std.mem.startsWith(u8, text_b, "diagnostic(off,derivative_uniformity);"));
     try std.testing.expectEqualStrings(mr.code, text_b);
 }
 

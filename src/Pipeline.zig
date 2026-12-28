@@ -306,6 +306,7 @@ fn runPrint(state: *State, options: Minifier.Options) Allocator.Error!void {
     if (options.sort_declarations) {
         const sorted = try Minifier.sortDeclarations(state.arena, module);
         printer.buf.clearRetainingCapacity();
+        try printer.printDirectives(module);
         try printer.printDecls(sorted, null);
         state.output = printer.buf.items;
         return;

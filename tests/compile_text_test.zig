@@ -5,9 +5,9 @@
 //! that module and validates the decoded bytes, so proving `minifiedText`
 //! preserves bindings here pins the in-tree half of the chain without a wasm
 //! runtime. This file runs that proof for the report's shader, the
-//! pinned-local shape and the counter-named-`a` shape, under
-//! `.minify = true` and the compiler's no-op base (`.minify = false`, which
-//! still wraps the base renamer scope-local).
+//! pinned-local shape, the counter-named-`a` shape and a shader that needs
+//! its `enable` directive, under `.minify = true` and the compiler's no-op
+//! base (`.minify = false`, which still wraps the base renamer scope-local).
 
 const std = @import("std");
 const wgslender = @import("wgslender");
@@ -56,6 +56,16 @@ const fixtures = [_]Fixture{
         \\    b = b + a + x;
         \\  }
         \\  return b;
+        \\}
+        ,
+    },
+    .{
+        .name = "enable-f16",
+        .source =
+        \\enable f16;
+        \\fn f(x: f16) -> f16 {
+        \\  let y = x * 2.0h;
+        \\  return y;
         \\}
         ,
     },
