@@ -322,6 +322,25 @@ const scope_local_boundary_built: BoundaryBytes(16 * 1024) = init: {
 
 const scope_local_boundary_source: [:0]const u8 = scope_local_boundary_built.bytes[0..scope_local_boundary_built.len :0];
 
+test "directives parity with sorted declarations" {
+    const gpa = testing.allocator;
+    const source = try sentinel(gpa,
+        \\enable f16;
+        \\diagnostic(off, derivative_uniformity);
+        \\@compute @workgroup_size(1) fn main() { let x: f16 = k; }
+        \\const k = 1h;
+    );
+    defer gpa.free(source);
+
+    var real_opts = defaultMinifyOptions();
+    real_opts.sort_declarations = true;
+    const real = try realMinifySize(gpa, source, real_opts);
+    for ([_]bool{ false, true }) |full| {
+        const total = try estimateTotal(gpa, source, .{ .sort_declarations = true, .use_full_minify = full });
+        try testing.expectEqual(@as(u32, @intCast(real)), total);
+    }
+}
+
 test "scope-local estimator matches real minify across the name-length boundary" {
     // Cheap and full are two paths over the same module; both must equal the
     // real minifier byte-for-byte. The bug this pins: the cheap path's

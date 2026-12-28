@@ -2280,3 +2280,56 @@ test "shorten_floats: a valid function with five calls to one helper minifies" {
         result.code,
     );
 }
+
+// =========================================================================
+// sort_declarations keeps the module's directives
+//
+// The sorted print walks its own declaration list, and `enable`, `requires`
+// and `diagnostic` are not declarations: they were dropped, which left a
+// shader using `f16` without the extension it needs.
+// =========================================================================
+
+test "sort_declarations: directives stay ahead of the sorted declarations" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const source: [:0]const u8 =
+        \\enable f16;
+        \\requires readonly_and_readwrite_storage_textures;
+        \\diagnostic(off, derivative_uniformity);
+        \\fn half(x: f16) -> f16 { return x * k; }
+        \\const k = 0.5h;
+    ;
+
+    const minified = try wgslender.minifyWithOptions(alloc, source, .{
+        .tree_shaking = false,
+        .sort_declarations = true,
+    });
+    try std.testing.expectEqual(@as(usize, 0), minified.errors.len);
+    try std.testing.expectEqualStrings(
+        "enable f16;requires readonly_and_readwrite_storage_textures;" ++
+            "diagnostic(off,derivative_uniformity);" ++
+            "const b=.5h;fn c(a:f16)->f16{return a*b;}",
+        minified.code,
+    );
+
+    const spaced = try wgslender.minifyWithOptions(alloc, source, .{
+        .minify_whitespace = false,
+        .minify_identifiers = false,
+        .minify_syntax = false,
+        .tree_shaking = false,
+        .sort_declarations = true,
+    });
+    try std.testing.expectEqualStrings(
+        \\enable f16;
+        \\requires readonly_and_readwrite_storage_textures;
+        \\diagnostic(off, derivative_uniformity);
+        \\
+        \\const k = 0.5h;
+        \\fn half(x: f16) -> f16 {
+        \\    return x * k;
+        \\}
+        \\
+    , spaced.code);
+}

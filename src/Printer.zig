@@ -213,12 +213,7 @@ fn updatePosition(self: *Printer, s: []const u8) void {
 // =========================================================================
 
 fn printModule(self: *Printer, m: *const Ast.Module) !void {
-    for (m.directives.items) |dir| {
-        try self.printDirective(dir);
-    }
-    if (m.directives.items.len > 0 and m.declarations.items.len > 0) {
-        try self.emitNewline();
-    }
+    try self.printDirectives(m);
 
     // Filter live declarations
     for (m.declarations.items) |decl| {
@@ -229,6 +224,18 @@ fn printModule(self: *Printer, m: *const Ast.Module) !void {
 
     // Post-condition: indent must return to zero after printing a full module.
     std.debug.assert(self.indent == 0);
+}
+
+/// Print the module's directives, which WGSL requires ahead of every
+/// declaration. A caller that prints its own declaration list through
+/// `printDecls` calls this first; `printModule` does so itself.
+pub fn printDirectives(self: *Printer, m: *const Ast.Module) std.mem.Allocator.Error!void {
+    for (m.directives.items) |dir| {
+        try self.printDirective(dir);
+    }
+    if (m.directives.items.len > 0 and m.declarations.items.len > 0) {
+        try self.emitNewline();
+    }
 }
 
 pub fn printDirective(self: *Printer, d: Ast.Directive) !void {
