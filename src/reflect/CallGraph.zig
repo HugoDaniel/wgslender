@@ -325,7 +325,9 @@ fn symbolName(module: *Ast.Module, idx: u32) ?[]const u8 {
     return module.symbols.items[idx].original_name;
 }
 
-fn appendUnique(arena: Allocator, list: *std.ArrayList([]const u8), name: []const u8) Allocator.Error!void {
+/// `pub` for `Reflect.zig`, which lists the overrides behind an entry
+/// point's `@workgroup_size` the same way.
+pub fn appendUnique(arena: Allocator, list: *std.ArrayList([]const u8), name: []const u8) Allocator.Error!void {
     if (name.len == 0) return;
     for (list.items) |existing| {
         if (std.mem.eql(u8, existing, name)) return;

@@ -231,8 +231,8 @@ passes assume earlier metadata is in place.
      is built (handles fixed-length and runtime-sized arrays, recursively).
    - Entry points: functions tagged `@vertex` / `@fragment` / `@compute`. For
      `@compute` the workgroup size is parsed: literals are evaluated as `u32`;
-     references to `override` constants leave the axis as `0` and add the
-     override's name to `entry_points[i].overrides`.
+     an expression that references `override` constants leaves the axis as `0`
+     and adds each override's name to `entry_points[i].overrides`.
 
 5. **Call-graph + resource-attribution pass.** Walk every user `FunctionDecl`
    body once, recording outgoing call edges, direct resource references, and
