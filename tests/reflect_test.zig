@@ -2127,6 +2127,35 @@ test "reflect: workgroup_size mixed literal + override" {
     try std.testing.expectEqualStrings("WG_X", ep.overrides.items[0]);
 }
 
+test "reflect: workgroup_size with override expressions" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const alloc = arena.allocator();
+
+    const cases = .{
+        .{ "WG * 2", [3]u32{ 0, 1, 1 }, &[_][]const u8{"WG"} },
+        .{ "(WG)", [3]u32{ 0, 1, 1 }, &[_][]const u8{"WG"} },
+        .{ "8, WG + 1", [3]u32{ 8, 0, 1 }, &[_][]const u8{"WG"} },
+        .{ "-(-WG), u32(WG)", [3]u32{ 0, 0, 1 }, &[_][]const u8{"WG"} },
+        .{ "max(N, H), N * 2, WG * H", [3]u32{ 0, 8, 0 }, &[_][]const u8{ "H", "WG" } },
+        .{ "vec2(WG, 2).x, array(4, 8)[H]", [3]u32{ 0, 0, 1 }, &[_][]const u8{ "WG", "H" } },
+    };
+    inline for (cases) |c| {
+        const result = try reflectSource(alloc,
+            \\const N = 4;
+            \\override WG = 64;
+            \\override H = 2;
+            \\@compute @workgroup_size(
+        ++ c[0] ++ ") fn main() {}");
+        const ep = result.entry_points.items[0];
+        try std.testing.expectEqual(c[1], ep.workgroup_size);
+        try std.testing.expectEqual(c[2].len, ep.overrides.items.len);
+        for (c[2], ep.overrides.items) |expected, actual| {
+            try std.testing.expectEqualStrings(expected, actual);
+        }
+    }
+}
+
 test "reflect: workgroup_size from const-expression" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

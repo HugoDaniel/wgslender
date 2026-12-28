@@ -1105,9 +1105,10 @@ fn parseIntAttr(expr: Ast.Expr) i32 {
 /// Parse `@workgroup_size(...)` arguments. For each axis (up to 3):
 /// - `int_literal` → use the value;
 /// - `ident` resolving to a `@const` symbol → evaluate via const-expr;
-/// - `ident` resolving to an `@override` symbol → axis becomes `0` and
-///   the override name is appended to the entry-point's `overrides`
-///   list (so consumers know which pipeline constants drive the size);
+/// - any expression that references an `@override` symbol → axis becomes
+///   `0` and each override name is added to the entry-point's
+///   `overrides` list (so consumers know which pipeline constants drive
+///   the size);
 /// - anything else falls back to `1`.
 fn parseWorkgroupSize(
     arena: Allocator,
@@ -1120,23 +1121,56 @@ fn parseWorkgroupSize(
     out.* = .{ 1, 1, 1 };
     for (args, 0..) |arg, i| {
         if (i >= 3) break;
-        // Pipeline-override identifier?
-        if (arg == .ident) {
-            const id = arg.ident;
-            if (id.ref.isValid()) {
-                const idx = id.ref.index();
-                if (idx < module.symbols.items.len) {
-                    const sym = &module.symbols.items[idx];
-                    if (sym.kind == .override) {
-                        out[i] = 0;
-                        try overrides.append(arena, sym.original_name);
-                        continue;
-                    }
-                }
-            }
+        // Pipeline-override expression?
+        if (try collectOverrideRefs(arena, arg, module, overrides)) {
+            out[i] = 0;
+            continue;
         }
         const val = lc.evaluateConstExpr(arg);
         out[i] = if (val >= 0) @intCast(val) else 1;
+    }
+}
+
+/// Add the name of every `@override` symbol referenced from `expr` to
+/// `names`, once each and in source order. Returns whether there was any,
+/// i.e. whether `expr` is an override-expression.
+fn collectOverrideRefs(
+    arena: Allocator,
+    expr: Ast.Expr,
+    module: *const Ast.Module,
+    names: *std.ArrayList([]const u8),
+) Allocator.Error!bool {
+    switch (expr) {
+        .literal => return false,
+        .ident => |e| {
+            if (!e.ref.isValid()) return false;
+            const idx = e.ref.index();
+            if (idx >= module.symbols.items.len) return false;
+            const sym = &module.symbols.items[idx];
+            if (sym.kind != .override) return false;
+            try CallGraph.appendUnique(arena, names, sym.original_name);
+            return true;
+        },
+        .paren => |e| return collectOverrideRefs(arena, e.expr, module, names),
+        .unary => |e| return collectOverrideRefs(arena, e.operand, module, names),
+        .binary => |e| {
+            const left = try collectOverrideRefs(arena, e.left, module, names);
+            const right = try collectOverrideRefs(arena, e.right, module, names);
+            return left or right;
+        },
+        .member => |e| return collectOverrideRefs(arena, e.base, module, names),
+        .index => |e| {
+            const base = try collectOverrideRefs(arena, e.base, module, names);
+            const idx = try collectOverrideRefs(arena, e.idx, module, names);
+            return base or idx;
+        },
+        .call => |e| {
+            var found = false;
+            for (e.args.items) |a| {
+                if (try collectOverrideRefs(arena, a, module, names)) found = true;
+            }
+            return found;
+        },
     }
 }
 

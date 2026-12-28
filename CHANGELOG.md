@@ -5,6 +5,14 @@ All notable changes to wgslender are recorded here. The project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **`reflect()` recognises override expressions in `@workgroup_size`.** Only
+  a bare override name was looked for, so `WG * 2`, or even `(WG)`, reported
+  that axis as `1`, which reads as a real size. Any axis whose expression
+  references an override is now `0`, and the entry point's `overrides` lists
+  each name once. Tested in `tests/reflect_test.zig`.
+
 ## [1.7.0] — 2026-12-21
 
 The Zig 0.17.1 line. Building from source now requires Zig 0.17.1
